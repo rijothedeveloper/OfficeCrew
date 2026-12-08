@@ -29,7 +29,7 @@ shop uses the built-in calendar or Jobber. Housecall Pro and ServiceTitan are ph
 ## Milestone 0 · Repo and local environment
 
 - [x] Python 3.12 project with `uv` (or Poetry), ruff, mypy (strict for `app/core`), pytest
-- [ ] Folder layout from `CLAUDE.md`
+- [x] Folder layout from `CLAUDE.md`
 - [ ] `docker-compose.yml` with Postgres 16 and the `pgvector` extension
 - [ ] dbmate wired up; `make dev`, `make test`, `make migrate` working
 - [ ] FastAPI `api` app and `worker` entrypoint that both start and pass `/healthz`
@@ -406,6 +406,7 @@ Record decisions that change or clarify the specs. Newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-08 | Tests are split into `tests/unit`, `tests/integration` and `tests/rehearsals`. Folders with no code yet hold a `.gitkeep`, removed by the item that fills them | Git does not track empty folders; matches the `tests/` line in the `CLAUDE.md` layout |
 | 2026-12-08 | Package manager is `uv` with a committed `uv.lock`; the app runs from source with no build step. mypy is strict for `app/core` only; every other module still needs full annotations | `uv` supplies Python 3.12 itself; matches the Milestone 0 item |
 | 2026-12-08 | Spec review fixes (44 items from the first Claude Code read-through) applied to docs 00–05 | Remove contradictions before Milestone 0 |
 | 2026-12-08 | Moved into the pilot: job intake (W12), booking (W13), reschedule and cancel (W25), drag-and-drop shop calendar (W26), route planning (W27), customer portal (W28). Supersedes the earlier same-day choice to keep booking out of the pilot | Owner decision; Jobber's AI Receptionist already books, moves and cancels visits |
@@ -472,4 +473,5 @@ Tick when answered and log the answer above.
 
 One line per completed item, newest first: date, milestone, item, PR link.
 
+- 2026-12-08 · Milestone 0 · Folder layout from `CLAUDE.md` · PR link to follow
 - 2026-12-08 · Milestone 0 · Python 3.12 project with `uv`, ruff, mypy (strict for `app/core`) and pytest · https://github.com/rijothedeveloper/OfficeCrew/pull/1
