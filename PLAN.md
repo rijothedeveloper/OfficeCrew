@@ -250,4 +250,4 @@ Mirror of the requirements doc; tick when answered and log the answer above.
 
 One line per completed item, newest first: date, milestone, item, PR link.
 
-- 2026-12-08 · Milestone 0 · Python 3.12 project with `uv`, ruff, mypy (strict for `app/core`) and pytest · branch `m0-python-project`, no PR yet
+- 2026-12-08 · Milestone 0 · Python 3.12 project with `uv`, ruff, mypy (strict for `app/core`) and pytest · https://github.com/rijothedeveloper/OfficeCrew/pull/1
