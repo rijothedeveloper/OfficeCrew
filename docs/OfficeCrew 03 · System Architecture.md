@@ -158,14 +158,18 @@ Each service signs in to Postgres as one user through IAM and holds no table rig
 
 | Layer | Choice | Why |
 | --- | --- | --- |
-| Staff app | Server-rendered pages from FastAPI with Jinja templates and HTMX, installable as a PWA; a little plain JavaScript for dictation and notifications | One codebase, fast on phones, no separate front-end build |
+| Staff app | Next.js (App Router, TypeScript, React), installable as a PWA. It also serves the customer portal, the quote page and the operator dashboard | Strong fit for the drag-and-drop calendar and other interactive screens; costs a second codebase and service |
 | Chat widget | Small TypeScript bundle built with esbuild, no framework, rendered in a Shadow DOM | Tiny download; the shop's site styles can't break it |
 | Bot check | Cloudflare Turnstile on chat start and forms | Low friction; reCAPTCHA is the alternative |
 | Notification email | A transactional email service (Postmark, SendGrid or Amazon SES) with a verified sending domain | Sign-in links, briefs by email, form replies without SMS consent |
 | Embedding model | Chosen in Milestone 0; a Vertex AI embedding model is the default candidate | Its output size fixes the vector column, and the chat-model provider may not offer embeddings |
 | Transcription | Google Cloud Speech-to-Text or the chat-model provider's transcription, chosen in Milestone 6 | Staff dictation |
 
-**Calendar and maps.** The calendar page loads a drag-and-drop calendar library with per-technician lanes; no other page loads it. Choose it in the scheduling milestone after checking each licence: Event Calendar is the open-source candidate, and FullCalendar keeps its lane views in a paid tier. Maps use Google Maps Platform (Places, Geocoding and Routes), under the same Google Cloud account.
+**Web front end.** The Next.js app lives in `web/` and runs as its own Cloud Run service, `web`. FastAPI is a JSON API with an OpenAPI schema, and `web` uses a TypeScript client generated from that schema. All rules, checks and database access stay in FastAPI: Next.js holds no business logic, no database connection and no provider keys. Staff sign in through the API, which sets an http-only session cookie that `web` forwards on each call. Live updates (new messages, approvals, calendar changes) reach the browser over the API's WebSocket or server-sent events. The chat widget stays a separate small TypeScript bundle, because it is embedded on shops' own websites.
+
+In every other section of this doc, "staff app", "customer portal", "quote page" and "operator dashboard" mean pages in `web` backed by `api` endpoints.
+
+**Calendar and maps.** The calendar page loads a drag-and-drop calendar library with per-technician lanes; no other page loads it. Choose it in the scheduling milestone after checking each licence: react-big-calendar is the open-source candidate, and FullCalendar's React component keeps its lane views in a paid tier. Maps use Google Maps Platform (Places, Geocoding and Routes), under the same Google Cloud account.
 
 ## Deployment with Terraform and GitHub Actions
 
@@ -232,6 +236,8 @@ Model prices used, per million tokens: Sonnet 5.5 $2 input, $10 output ([source]
 The model prices above come from third-party summaries of the providers' price lists. Confirm them on the official pricing pages before quoting costs to a shop.
 
 Google Maps Platform is billed by use: address autocomplete, geocoding, drive-time lookups and route requests. Drive times are cached per pair of addresses. Estimate the monthly cost from the pilot shop's visit volume before launch and set a budget alert; it is not in the table above.
+
+The `web` service is one more Cloud Run service. It can scale to zero in staging and for a pilot, so it adds only a few dollars a month at pilot traffic; it is not in the table above.
 
 Prices used: Cloud Run instance-based $0.000018 per vCPU-second and $0.000002 per GiB-second after a free tier of 240,000 vCPU-seconds and 450,000 GiB-seconds per month ([Cloud Run pricing](https://cloud.google.com/run/pricing/?authuser=2)); Cloud SQL Enterprise $0.0413 per vCPU-hour and $0.007 per GiB-hour, doubled for high availability ([Cloud SQL pricing](https://cloud.google.com/sql/pricing?hl=zh-tw)); test instance example $9.37 per month ([Cloud SQL pricing examples](https://cloud.google.com/sql/docs/postgres/pricing-examples?hl=en)). New Google Cloud customers receive $300 in credits ([Cloud SQL pricing](https://cloud.google.com/sql/pricing?authuser=0&hl=tr)).
 
