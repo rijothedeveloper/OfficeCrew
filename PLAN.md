@@ -4,7 +4,7 @@ Working plan for Claude Code. Read this at the start of every task. Work on the 
 item in the current milestone unless told otherwise. When an item is done, tick it, add a one-line
 note under **Progress log**, and stop for review. Specs live in `docs/`; rules live in `CLAUDE.md`.
 
-**Status:** Milestone 0 · not started
+**Status:** Milestone 0 · in progress
 **Target:** pilot-ready on staging with fictional shops, then one live shop in Draft autonomy
 
 ---
@@ -21,7 +21,7 @@ note under **Progress log**, and stop for review. Specs live in `docs/`; rules l
 
 ## Milestone 0 · Repo and local environment
 
-- [ ] Python 3.12 project with `uv` (or Poetry), ruff, mypy (strict for `app/core`), pytest
+- [x] Python 3.12 project with `uv` (or Poetry), ruff, mypy (strict for `app/core`), pytest
 - [ ] Folder layout from `CLAUDE.md`
 - [ ] `docker-compose.yml` with Postgres 16 and the `pgvector` extension
 - [ ] dbmate wired up; `make dev`, `make test`, `make migrate` working
@@ -224,6 +224,7 @@ Record decisions that change or clarify the specs. Newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-08 | Package manager is `uv` with a committed `uv.lock`; the app runs from source with no build step. mypy is strict for `app/core` only; every other module still needs full annotations | `uv` supplies Python 3.12 itself; matches the Milestone 0 item |
 | 2026-12-07 | Added W21 owner daily brief (pilot) and W22 waitlist fill, W23 quote explainer, W24 post-visit summary (phase 2) | Owner engagement; busy-season revenue; higher estimate acceptance; trust after visits |
 | 2026-12-08 | Product renamed OfficeCrew; "Quote Rescue" kept as the name of the estimate follow-up feature (W10). Repo folder and Google Cloud project IDs still use `quote-rescue` until decided | Product now covers the whole front desk; trademark and domain checks still to do |
 | 2026-12-07 | Docs numbered 00–05; repo files `docs/00-…` to `docs/05-…` | One naming scheme across claude.ai and the repo |
@@ -249,4 +250,4 @@ Mirror of the requirements doc; tick when answered and log the answer above.
 
 One line per completed item, newest first: date, milestone, item, PR link.
 
--
+- 2026-12-08 · Milestone 0 · Python 3.12 project with `uv`, ruff, mypy (strict for `app/core`) and pytest · branch `m0-python-project`, no PR yet

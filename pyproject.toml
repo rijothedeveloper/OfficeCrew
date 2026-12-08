@@ -1,0 +1,69 @@
+[project]
+name = "officecrew"
+version = "0.1.0"
+description = "OfficeCrew: AI front desk for small trade contractors"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[tool.uv]
+# The app runs from source (one container image, see doc 03); it is never built as a wheel.
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# The specs in docs/ are exported from claude.ai; the formatter must not rewrite Markdown.
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "W",  # pycodestyle, pyflakes
+    "I",            # import order
+    "UP",           # modern syntax for the target version
+    "B",            # likely bugs
+    "SIM", "C4",    # simpler constructs
+    "DTZ",          # no naive datetimes: times are UTC instants (doc 02)
+    "PT",           # pytest style
+    "RUF",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["app", "tests"]
+# Baseline for all code: every function fully annotated (CLAUDE.md conventions).
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unused_configs = true
+
+[[tool.mypy.overrides]]
+# Strict mode for the policy engine and state machines only (PLAN.md Milestone 0).
+# `strict = true` here would switch strict on for every module, so the remaining
+# flags of `mypy --strict` are listed one by one.
+module = "app.core.*"
+disallow_any_generics = true
+disallow_subclassing_any = true
+disallow_untyped_calls = true
+disallow_untyped_decorators = true
+warn_return_any = true
+implicit_reexport = false
+strict_equality = true
+extra_checks = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
+xfail_strict = true
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
