@@ -1,0 +1,1 @@
+"""OfficeCrew application package."""
