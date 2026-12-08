@@ -99,14 +99,18 @@ W22–W24 are phase 2. Payments are not in scope. Rehearsals are tagged by phase
 - Retrieval: `pgvector` in the same Postgres. Embedding model chosen in Milestone 0 (default
   candidate: a Vertex AI embedding model); its output size fixes the `vector(n)` column
 - Languages: English and Spanish
-- Staff app: server-rendered FastAPI + Jinja + HTMX, installable PWA
+- Web front end: Next.js (App Router, TypeScript, React) in `web/`, installable PWA. It serves
+  the staff app (incl. calendar), customer portal, quote page and operator dashboard
+- FastAPI is a JSON API with an OpenAPI schema; `web` uses a TypeScript client generated from
+  it. No business logic, database access or provider keys in Next.js. Session cookie set by
+  the API; live updates over the API's WebSocket or SSE
 - Chat widget: small TypeScript bundle built with esbuild, no framework, Shadow DOM
 - Calendar page: a drag-and-drop calendar library with per-technician lanes, chosen in
-  Milestone 7B after a licence check (Event Calendar or FullCalendar); loaded on that page only
+  Milestone 7B after a licence check (react-big-calendar or FullCalendar's React component)
 - Maps: Google Maps Platform (Places Autocomplete, Geocoding, Routes API) behind a connector
 - Bot check: Cloudflare Turnstile. Notification email: a transactional email service
 - Tracing: OpenTelemetry spans per turn; daily online scoring job
-- Google Cloud, region us-west1: Cloud Run (`api`, `worker`, `migrate` job), Cloud SQL,
+- Google Cloud, region us-west1: Cloud Run (`api`, `worker`, `web`, `migrate` job), Cloud SQL,
   Secret Manager, Cloud Storage (Pub/Sub only in phase 2, for Gmail). Projects `officecrew-staging`, `officecrew-prod`
 - Terraform with a GCS backend; GitHub Actions with Workload Identity Federation
 
@@ -114,8 +118,8 @@ W22–W24 are phase 2. Payments are not in scope. Rehearsals are tagged by phase
 
 ```
 app/
-  api/            # webhooks, chat gateway + widget, form endpoint, quote page, customer portal,
-                  # staff app (incl. calendar), operator views
+  api/            # JSON API: webhooks, chat gateway, form endpoint, and the endpoints behind
+                  # the staff app, calendar, portal, quote page and operator views
   core/           # policy engine (pure functions), state machines
   engine/         # conversation turn: context builder, agent loop, verifier, gate
   scheduling/     # slot search, holds, booking, reschedule/cancel, route suggestions (no I/O in rules)
@@ -128,7 +132,8 @@ app/
   llm/            # LlmClient, prompts (versioned files)
   db/             # SQL access
 db/migrations/    # dbmate SQL files
-widget/           # chat widget source
+web/              # Next.js app: staff app, calendar, customer portal, quote page, operator dashboard
+widget/           # chat widget source (embedded on shops' sites; not part of Next.js)
 tests/            # unit, integration (real Postgres), rehearsals R01–R66
 evals/            # smoke set (Milestone 5), then simulated conversations, judges, runner
 infra/            # Terraform: bootstrap/, modules/app/, envs/staging/, envs/prod/
@@ -138,6 +143,8 @@ docs/
 
 ## Conventions
 
+- Front end: TypeScript strict mode; API types come from the generated client, never hand-written.
+  Every rule is enforced by the API; the browser only displays and submits.
 - Type hints everywhere; Pydantic models for every external payload, tool input/output and turn footer.
 - The policy engine has no I/O: pass a snapshot, get a decision. Unit-test it heavily.
 - Integration tests use a real Postgres (Docker) for anything touching actions, restrictions,

@@ -33,7 +33,9 @@ shop uses the built-in calendar or Jobber. Housecall Pro and ServiceTitan are ph
 - [ ] `docker-compose.yml` with Postgres 16 and the `pgvector` extension
 - [ ] dbmate wired up; `make dev`, `make test`, `make migrate` working
 - [ ] FastAPI `api` app and `worker` entrypoint that both start and pass `/healthz`
-- [ ] GitHub Actions: lint, type-check, test on pull request
+- [ ] Next.js app in `web/` (App Router, TypeScript strict, ESLint), with a TypeScript client
+      generated from the API's OpenAPI schema; `make dev` starts it with the API
+- [ ] GitHub Actions: lint, type-check, test on pull request, for both Python and `web/`
 - [ ] Choose the SMS provider (default Twilio; Telnyx is the alternative) and start 10DLC
       registration now; signatures differ, so Milestone 4 depends on this
 - [ ] Anthropic API key and embedding API access as local and CI secrets, with a monthly
@@ -171,7 +173,10 @@ queue, and `make eval` runs the smoke set.
 Spec: W14, W18, BR43
 
 - [ ] Notification email service wired up (needed for sign-in links)
-- [ ] Staff sign-in (passkeys or magic link), roles per shop
+- [ ] Staff app pages in `web/` (Next.js) backed by JSON endpoints in `api`; PWA install and
+      push notifications; live updates over WebSocket or SSE
+- [ ] Staff sign-in (passkeys or magic link) through the API with an http-only session cookie,
+      roles per shop
 - [ ] Approval queue with one-tap approve; edit, reject, defer, reassign
 - [ ] Conversation view with two-line summary, "what changed", takeover and release
 - [ ] Voice dictation → checked reply preview; override reason recorded (choose transcription service)
@@ -240,7 +245,7 @@ Spec: W26, W27, BR60–BR64; doc 03 scheduling components; doc 04 maps and routi
 
 - [ ] Choose the calendar library after a licence check for per-technician lanes; log the decision
 - [ ] Technician setup: working hours, time off, blocks, services each can perform
-- [ ] Calendar page: day and week views, technician lanes, unscheduled list, drag to schedule,
+- [ ] Calendar page in `web/` (React): day and week views, technician lanes, unscheduled list, drag to schedule,
       move, reassign and resize; phone "Move" flow
 - [ ] Server-side drop validation with warnings and override reason; staff drop releases a hold (BR61)
 - [ ] Customer notice or "already told" note on any change to a confirmed window (BR62)
@@ -259,7 +264,7 @@ assistant's offers match what the calendar shows.
 
 Spec: W28, BR65–BR67; W15 for the quote section
 
-- [ ] Portal link (hashed token carried in the URL fragment, expiry, revoke) and one-time code
+- [ ] Portal pages in `web/`; portal link (hashed token carried in the URL fragment, expiry, revoke) and one-time code
       session per device; portal bookings follow the staff-approval rule (BR77)
 - [ ] Upcoming visits, requests in progress, past visits; quotes section links to the W15 page
       once Milestone 11 builds it
@@ -334,7 +339,7 @@ Spec: W02 website import, BR41, BR44, BR45; doc 04 website import; doc 05 person
 Spec: doc 03 "Google Cloud stack" and "Deployment with Terraform and GitHub Actions"
 
 - [ ] `infra/bootstrap`: state bucket, CI service account, Workload Identity Federation
-- [ ] `infra/modules/app`: Cloud Run api/worker/migrate, Cloud SQL with pgvector and the database
+- [ ] `infra/modules/app`: Cloud Run api/worker/web/migrate, Cloud SQL with pgvector and the database
       roles, secrets, buckets, alerts (region us-west1, project `officecrew-staging`)
 - [ ] `envs/staging` applied from CI
 - [ ] `deploy.yml`: build, migrate, deploy, smoke test, short conversation simulation
@@ -424,7 +429,7 @@ Record decisions that change or clarify the specs. Newest first.
 | 2026-12-08 | Restriction scopes `sales` and `all` (BR55); model-only opt-out flags are reviewed and can be dismissed (BR56) | Defines STOP across channels and false alarms |
 | 2026-12-08 | One model provider during the pilot; support check uses the small model with its own prompt | One account and one data agreement |
 | 2026-12-08 | No token streaming in web chat; whole verified replies only | Customers never see unverified text |
-| 2026-12-08 | Staff app: FastAPI + Jinja + HTMX PWA. Widget: TypeScript + esbuild. Bot check: Turnstile | Smallest stack for a solo builder |
+| 2026-12-08 | Front end is Next.js (App Router, TypeScript) in `web/` as its own Cloud Run service; FastAPI is a JSON API and holds every rule. Replaces the earlier same-day Jinja + HTMX choice. Widget stays TypeScript + esbuild; bot check Turnstile | Owner decision; better fit for the drag-and-drop calendar |
 | 2026-12-08 | Region us-west1; `api` min 1 instance once a live shop is connected; pilot hosting about $150/month | Webhook and chat responsiveness |
 | 2026-12-08 | Masking at ingest; narrow database roles for cross-shop work; retention schedule in doc 02 | Close gaps on raw storage, RLS and deletion |
 | 2026-12-08 | Contact hours use the shop's timezone | Customers are in the service area |
