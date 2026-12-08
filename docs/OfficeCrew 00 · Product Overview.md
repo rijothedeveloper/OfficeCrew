@@ -32,6 +32,8 @@ One conversation follows the customer across channels, so they never have to rep
 >
 > Assistant: "We have tomorrow 8–10 am or 1–3 pm for a diagnostic visit, $89. Want one of those? If you can, send a photo of the outdoor unit and its label too."
 
+Each booking needs one-tap staff approval until the owner releases automatic booking. In Draft mode the first text after a form is an owner-approved template; personal openers like this one start at the Assisted level.
+
 ## What the shop gets
 
 **Conversations**
@@ -53,8 +55,15 @@ One conversation follows the customer across channels, so they never have to rep
 
 - Phone-friendly queue of approvals, callbacks and handoffs, with owners, deadlines and backups.
 - Urgent alerts (gas, smoke, no cooling for a vulnerable person) to primary and backup at once, any hour.
-- One pause switch per shop.
+- A pause switch per shop and per channel.
 - Weekly report: replies, bookings, callbacks on time, opt-outs, and revenue and cost per lead source.
+
+**Scheduling and self-service**
+
+- **Booking in the conversation.** Standard services are booked, moved or cancelled by text, chat or the portal, with an explicit yes each time. Each technician has a list of services they can do, and only qualified technicians' times are offered.
+- **Shop calendar.** Day and week views with a lane per technician; staff drag and drop visits, and every change is checked for overlaps and drive time. For a shop on Jobber, the calendar stays in step with Jobber in both directions.
+- **Route suggestions.** Slots allow for drive time, and the app suggests a shorter visit order for each technician's day without moving a promised arrival window.
+- **Customer portal.** A private link where customers see upcoming visits and quotes, book, reschedule, cancel, add photos and ask questions. No password and no payments in the pilot.
 
 **Gets smarter every week**
 
@@ -65,7 +74,7 @@ One conversation follows the customer across channels, so they never have to rep
 
 **Busy-season and after-the-visit features**
 
-- **Owner daily brief.** A 7 am text to the owner: yesterday's conversations, bookings, handoffs and urgent alerts, plus the one or two things that need them today, with a link to the queue. Pilot.
+- **Owner daily brief.** A 7 am text to the owner: yesterday's conversations, visit requests, handoffs and urgent alerts, plus the one or two things that need them today, with a link to the queue. Pilot.
 - **Waitlist and cancellation fill.** When the calendar is full, customers can join a waitlist; when a slot opens, the assistant offers it to one waitlisted customer at a time until it is filled. Phase 2.
 - **Quote explainer.** On the quote page or in chat, the assistant explains the options in the customer's own estimate in plain language, using only what the estimator wrote, and hands "which should I choose?" to the estimator. Phase 2.
 - **Post-visit summary.** After a job, the customer gets what the tech did, what they found in the tech's own words, photos and recommendations, approved by the tech or staff before it goes out. Phase 2.
@@ -84,8 +93,8 @@ One conversation follows the customer across channels, so they never have to rep
 
 | Tier | Features | Purpose |
 | --- | --- | --- |
-| 1 · Pilot (30 days, up to 40 estimate households per shop) | SMS and website-chat conversations in English and Spanish, contact-form follow-up, estimate follow-up, missed-call text, staff handoff and copilot, website-drafted onboarding, learning from edits, gap alerts, owner daily brief, reporting | Prove natural conversations convert inquiries and stale quotes into booked work |
-| 2 · Growth | Job intake with photos, booking standard services with waitlist and cancellation fill, secure quote links with the quote explainer, post-visit summaries, review requests, Thumbtack and Angi follow-up, email conversations | Cover first contact through completed job |
+| 1 · Pilot (30 days, up to 40 estimate households per shop) | SMS and website-chat conversations in English and Spanish, contact-form follow-up, estimate follow-up with secure quote links, missed-call text, job intake with photos, booking of standard services with reschedule and cancel, a drag-and-drop shop calendar with two-way Jobber sync, route suggestions, a customer portal, staff handoff and copilot, website-drafted onboarding, learning from edits, gap alerts, owner daily brief, reporting | Prove natural conversations convert inquiries and stale quotes into booked work |
+| 2 · Growth | Housecall Pro and ServiceTitan connections, waitlist and cancellation fill, the quote explainer, post-visit summaries, review requests, Thumbtack and Angi follow-up, email conversations | Cover first contact through completed job |
 | 3 · Retention | Season-aware tune-up and furnace-check reminders (with marketing consent), appointment reminders, post-job check-in, invoice reminders, deposit and payment links, rebate answers | Repeat work and cash collection |
 | 4 · Front desk | Live AI call answering with natural turn-taking, rich messaging (RCS) with buttons, WhatsApp, lost-quote insights, lower-cost models trained on approved replies | Answer every channel in real time at lower cost |
 

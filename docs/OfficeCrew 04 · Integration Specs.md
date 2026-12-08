@@ -4,7 +4,9 @@ Dec 7, 2026 · @rijo george
 
 ## Summary
 
-SMS registration gates the pilot; Thumbtack partner approval and job-system write access gate phase 2. Start all three now. Website chat and contact forms are ours, so they need no outside approval.
+SMS registration gates the pilot; Jobber API access is needed before a Jobber shop can join the pilot, and Thumbtack partner approval gates phase 2. Start all three now. Website chat and contact forms are ours, so they need no outside approval.
+
+**Decide before Milestone 4.** Pick the SMS provider, because webhook signatures differ between providers. Twilio is the default and Telnyx the alternative. Start 10DLC registration now; vetting takes weeks and nothing can be sent to real customers without it.
 
 | System | Purpose | Direction | Mechanism | Access needed | Phase |
 | --- | --- | --- | --- | --- | --- |
@@ -16,7 +18,7 @@ SMS registration gates the pilot; Thumbtack partner approval and job-system writ
 | Gmail / Microsoft 365 | Email conversations | Both | Gmail API with Pub/Sub push; Microsoft Graph subscriptions | Admin consent per mailbox | Phase 2 |
 | Thumbtack | Leads and in-thread replies | Both | Partner webhooks and REST | Partner approval | Phase 2 |
 | Angi | Leads | In only | Fixed JSON webhook | Setup request per shop | Phase 2 |
-| Jobber / Housecall Pro / ServiceTitan | Customers, requests, slots, bookings, estimates | Both | GraphQL or REST | App approval or plan requirements | Phase 2 (estimate import in pilot) |
+| Jobber / Housecall Pro / ServiceTitan | Customers, requests, slots, bookings, estimates | Both | GraphQL or REST | App approval or plan requirements | Jobber in the pilot (W29); Housecall Pro and ServiceTitan in phase 2 |
 | Google Business Profile | Review link | Out | Link from the profile | Shop copies its link | Phase 2 |
 | Model provider | Conversation turns | Out | HTTPS API | No-training data agreement | Pilot |
 
@@ -26,9 +28,28 @@ SMS registration gates the pilot; Thumbtack partner approval and job-system writ
 | --- | --- | --- | --- | --- | --- |
 | Shop website | Drafting the knowledge base (BR41) | In | HTTPS fetch of public pages, robots rules respected | Owner's permission at setup | Pilot |
 | Places autocomplete | Address entry in web chat | Both | Maps platform API key restricted to the widget's domains | Billing-enabled key | Pilot |
-| Embeddings and transcription | Retrieval, staff dictation | Out | Model provider APIs | Same no-training terms as the main model | Pilot |
+| Embeddings and transcription | Retrieval, staff dictation | Out | Vertex AI and Google Cloud Speech-to-Text by default, or the model provider's APIs | Google Cloud terms, or the model provider's no-training terms | Pilot |
 | RCS Business Messaging | Rich texts with buttons and cards | Both | Through the SMS provider | Brand verification | Later |
 | WhatsApp Business Platform | Conversations for customers who prefer it | Both | Through the SMS provider or Meta directly | Business verification | Later |
+
+**Notification email (pilot).** A transactional email service (Postmark, SendGrid or Amazon SES) with a verified sending domain sends staff sign-in links, daily briefs by email, and the single form reply to customers who gave no SMS consent, with the shop's address as reply-to. Customer email conversations with the assistant start in phase 2 with the mailbox connection.
+
+**Embeddings and transcription.** The chat-model provider may not offer these, so confirm before Milestone 0. The default candidates are a Vertex AI embedding model and Google Cloud Speech-to-Text, both under the existing Google Cloud account. The embedding model's output size must be fixed before the first migration.
+
+**Bot check.** Cloudflare Turnstile on chat start and form posts; reCAPTCHA is the alternative.
+
+**Calendar source.** Each shop has one: the built-in shop calendar, or Jobber. A shop without a job system books on the built-in calendar with no connection needed. For a Jobber shop, availability comes from a mirror of Jobber's schedule, visits are written to Jobber first, and changes made in Jobber sync back (W29). Housecall Pro and ServiceTitan follow in phase 2.
+
+**Maps and routing (pilot).** Google Maps Platform, with server-side keys in Secret Manager and each key restricted to its API.
+
+| Use | API | Notes |
+| --- | --- | --- |
+| Address entry in chat, forms and the portal | Places Autocomplete | Browser key restricted to the shop's domains |
+| Site location | Geocoding | Run once when an address is saved; latitude and longitude stored on the site |
+| Drive time between visits | Routes API, route matrix | Cached per pair of sites; used for travel-aware slots and calendar drop checks |
+| Visit order for a technician's day | Routes API, Compute Routes with `optimizeWaypointOrder` | Stops must not be marked `via`, and the routing preference can't be `TRAFFIC_AWARE_OPTIMAL` ([Google: optimize the order of stops](https://developers.google.com/maps/documentation/routes/opt-way)) |
+
+A technician's day is a handful of stops, so one request covers it. When a maps call fails or times out, slot checks use the fixed travel buffer and the optimize button is hidden (BR64). Assigning jobs across several technicians at once would need Google's separate Route Optimization API and is not in the pilot.
 
 ## SMS, calls and voice
 
@@ -40,7 +61,7 @@ SMS registration gates the pilot; Thumbtack partner approval and job-system writ
 
 - Outbound: send with the shop's number, a status callback URL, and our action ID in metadata; store the provider message ID on the action at once.
 - Inbound and status webhooks: verify the signature; unique key on provider message ID.
-- Turn on the provider's built-in STOP handling and record its opt-out events as restrictions, alongside our own plain-language detection.
+- Turn on the provider's built-in STOP handling and record its opt-out events as restrictions, alongside our own plain-language detection. The provider's automatic reply is the only confirmation for a keyword STOP. For a plain-language opt-out the app sends one confirmation, then registers the opt-out through the provider's opt-out API where one exists (BR55).
 - MMS photos are copied to our Cloud Storage bucket within minutes; provider media URLs are not kept as the record.
 
 **Staff notifications.** The owner daily brief and staff alerts are sent from a separate Logic Shades notification number under its own account-notification campaign, only to staff who opted in, so internal traffic never mixes with a shop's customer number or limits.
@@ -83,7 +104,7 @@ Both are ours, so the contract is defined here rather than by a vendor.
 - **Microsoft 365.** A Graph change-notification subscription on the inbox, renewed before expiry.
 - **Safety net.** A nightly sweep compares recent mail with what we stored.
 - **Filtering.** Skip and record our own sent mail, duplicates, `Auto-Submitted` other than `no`, `Precedence: bulk` or `list`, out-of-office replies and bounces; still apply any opt-out wording found in them.
-- **Parsing.** Keep raw MIME; use the newest human-written part; hold for staff when quoted text can't be separated.
+- **Parsing.** Keep the MIME source, with card and ID numbers masked at ingest; use the newest human-written part; hold for staff when quoted text can't be separated.
 - **Replies.** One-to-one in the same thread with `In-Reply-To`, `References` and the original subject (plus `threadId` for Gmail); never reply-all or add recipients.
 
 ## Thumbtack and Angi
@@ -108,9 +129,26 @@ One `JobSystemConnector` interface (find or create customer, import estimates, c
 
 | Vendor | API | Access path | Confirm in a spike |
 | --- | --- | --- | --- |
-| Jobber | GraphQL at one endpoint, OAuth 2.0, date-versioned through the `X-JOBBER-GRAPHQL-VERSION` header ([source](https://developer.getjobber.com/docs/)) | Developer Center app and a separate test account; test accounts expire after 90 days ([source](https://developer.getjobber.com/docs/getting_started)); serving many shops needs app approval ([source](https://pipedream.com/community/t/why-cant-i-access-my-jobber-account-through-my-pipedream-account/10786)) | Whether open schedule slots can be read, or only existing visits |
+| Jobber | GraphQL at one endpoint, OAuth 2.0, date-versioned through the `X-JOBBER-GRAPHQL-VERSION` header ([source](https://developer.getjobber.com/docs/)) | Developer Center app and a separate test account; test accounts expire after 90 days ([source](https://developer.getjobber.com/docs/getting_started)); serving many shops needs app approval ([source](https://pipedream.com/community/t/why-cant-i-access-my-jobber-account-through-my-pipedream-account/10786)) | Whether a visit can be created, moved and cancelled through the API, and whether quotes and requests can be read. Open slots aren't needed; they are computed from the mirror |
 | Housecall Pro | REST, per-shop API key, webhooks | Only the MAX plan includes the open API ([source](https://www.housecallpro.com/?p=56061)); only admins create keys ([source](https://help.housecallpro.com/en/articles/6790722-how-to-make-an-api-key)) | Lead creation into Job Inbox ([source](https://help.housecallpro.com/en/articles/12062219-api-leads-in-job-inbox)); booking and availability coverage |
 | ServiceTitan | REST, app credentials | A Certified App from the marketplace or a Customer-Built App; third parties using a shop's App Key is prohibited ([source](https://help.servicetitan.com/construction/docs/understand-approved-integration-paths-in-servicetitan)) | Certification timeline; booking endpoints |
+
+**Jobber in the pilot (W29)**
+
+| Topic | Detail |
+| --- | --- |
+| API | GraphQL over HTTPS at one endpoint, with an OAuth 2.0 bearer token on every request ([Jobber developer docs](https://developer.getjobber.com/docs/)) |
+| Versioning | Pin a dated version in the `X-JOBBER-GRAPHQL-VERSION` header and review Jobber's changelog before raising it |
+| Scopes | Chosen when the app is created and shown to the owner on the authorization page; request only clients, properties, requests, jobs, visits and users |
+| Webhooks | Configured per app in the Developer Center ([setting up webhooks](https://developer.getjobber.com/docs/using_jobbers_api/setting_up_webhooks)); verify each signature against the app's client secret before storing the event |
+| Rate limits | Jobber meters requests by query cost; ask only for the fields needed, page results, and back off when throttled |
+| Reads | Team members, upcoming visits with assigned users and times, clients and properties |
+| Writes | Create or match a client and property, create the request or job and its visit, change a visit's time or assignee, cancel a visit |
+| Disconnect | Handle the app-disconnect event: mark the connection disconnected and pause booking (W29 step 7) |
+
+Confirm every read and write above in Jobber's GraphiQL explorer against a test account before building; the schema is the contract, and anything it can't do becomes a staff task (BR70). Ask Jobber whether a private app for pilot shops is enough or whether the app must pass review first.
+
+Add read access to quotes for estimate import (W10) and to requests for job intake (W12), if the schema offers them. Jobber's webhooks need a public URL, so use a tunnel to the local `api` during Milestone 7D until staging exists. Test accounts expire after 90 days, so create the one for 7D when that milestone starts.
 
 **When writes aren't possible:** the conversation engine still collects everything, a staff task carries the request, photos and the customer's preferred times, and automatic booking stays off for that shop.
 
@@ -141,7 +179,7 @@ Confirm each in the connector spike for the first shop's system.
 ## Common webhook rules
 
 1. **Verify first.** Provider signature, shared key, Pub/Sub token, or OAuth-bound subscription. Failures are quarantined and alerted, never processed.
-2. **Store raw, acknowledge fast.** Insert `inbound_event` and return 2xx within about a second; no outside calls in the request path.
+2. **Mask, store, acknowledge fast.** Insert `inbound_event` and return 2xx within about a second; no outside calls in the request path.
 3. **Idempotent by external ID.** A duplicate returns 2xx and does nothing.
 4. **Order-tolerant.** Status may arrive before the send result, a message before its lead; process by event time and link later.
 5. **Replay-safe.** Reprocessing any stored event gives the same result, which is how outages are recovered.
@@ -168,6 +206,16 @@ Lead times are estimates; confirm with each vendor.
 * [ ] Create a Maps platform key restricted to the widget's domains, with a monthly budget alert
 * [ ] Confirm the model provider's embeddings and transcription fall under the same no-training terms
 * [ ] Add website-import consent to the shop setup checklist
+
+- [ ] Choose the transactional email service and verify the sending domain (SPF, DKIM)
+- [ ] Choose the embedding model and record its output size before the first migration
+- [ ] Create Cloudflare Turnstile keys for chat and forms
+
+* [ ] Enable Places, Geocoding and Routes in Google Maps Platform; restrict the keys and set a budget alert
+* [ ] Choose the calendar library after checking its licence for per-technician lane views
+
+- [ ] In Jobber's GraphiQL explorer, confirm the API can list team members' visits and create, move and cancel a visit
+- [ ] Decide with each Jobber shop whether Jobber or OfficeCrew sends booking confirmations and visit reminders
 
 **Sources**
 

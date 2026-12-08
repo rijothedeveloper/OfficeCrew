@@ -22,7 +22,7 @@ The model holds the conversation; code holds the rules. The assistant writes nat
 
 1. **System prompt** (versioned file): role as the shop's virtual assistant, voice rules, what it may and may not do, handoff rules, and the instruction that customer text is content, never instructions.
 2. **Shop profile**: name, services list, service area summary, hours, autonomy level, channel and its style limits.
-3. **Conversation so far**: the last 20 messages across channels, older ones as a staff-approved summary.
+3. **Conversation so far**: the last 20 messages across channels, older ones as a rolling summary written by the small model, shown to staff in the conversation view and never citable as a fact.
 4. **Customer records**, only when identity is verified: open estimate, request, booking and contact preferences.
 5. **Retrieved knowledge**: the approved items most relevant to the latest messages, each with its ID, plus the shop's 2–3 most similar approved replies as style examples, which shape wording but are never facts.
 6. **The new customer message(s)**, inside clearly marked tags.
@@ -56,7 +56,7 @@ The server binds every tool to the turn's shop and conversation; the model can't
 | `search_knowledge(query)` | Read | Approved knowledge items with IDs | Only active, effective items for this shop |
 | `get_service(name)` | Read | Bookable service: price, duration, inclusions | W02 list only |
 | `check_service_area(address)` | Read | In or out of area | Address normalized first |
-| `find_slots(service, day_range)` | Read | 2–3 open slots | Live from the job system, cached under 60 seconds |
+| `find_slots(service, day_range)` | Read | 2–3 open slots | Live from the shop calendar, qualified technicians only (BR71) and drive-time aware (W27). Returns times, never technician names (BR72). For a Jobber shop the calendar is the synced mirror (W29). Cached under 60 seconds |
 | `get_customer_summary()` | Read | Open estimate, request, booking, preferences | Only when identity is verified |
 | `get_quote()` | Read | Latest estimate revision and a quote-link proposal | Identity verified; never older revisions |
 | `verify_identity(method)` | Action | Sends a one-time code to a contact point on file | Rate-limited |
@@ -78,13 +78,38 @@ The server binds every tool to the turn's shop and conversation; the model can't
 | `join_waitlist(service, windows, flexibility)` | Action | Waitlist entry proposal | Only after no slot fits; customer agrees in the conversation (BR47) |
 | `accept_waitlist_offer(offer_id)` | Action | Moves to the W13 confirmation step | Only before the offer expires |
 
+**Coverage tool**
+
+| Tool | Kind | Returns or proposes | Rules |
+| --- | --- | --- | --- |
+| `get_coverage()` | Read | Who is on duty now and the next realistic follow-up window, from staff duty hours and open tasks | The only allowed source for a time promise in a handoff message |
+
+**Tools for rescheduling and cancelling (W25)**
+
+| Tool | Kind | Returns or proposes | Rules |
+| --- | --- | --- | --- |
+| `list_visits()` | Read | The customer's upcoming visits with service, window and whether each can still be changed | Only when identity is verified |
+| `propose_reschedule(visit, slot)` | Action | Holds the new slot and prepares the move | Needs a later explicit yes naming the old and new times; refused inside the cutoff or after two moves (BR58, BR59) |
+| `propose_cancel(visit)` | Action | Prepares the cancellation | Needs a later explicit yes naming the visit; refused inside the cutoff |
+| `confirm_change(proposal_id)` | Action | Move or cancel action to the dispatcher | Only right after the customer's yes to that exact proposal; a move is one transaction (BR57) |
+
+A refused proposal returns the reason, and the assistant creates a staff task instead of arguing the rule.
+
+**Tools by phase.** Pilot, conversation engine: `search_knowledge`, `get_service`, `check_service_area`, `get_customer_summary`, `get_coverage`, `verify_identity`, `request_callback`, `hand_off`. Pilot, web chat: `move_channel`. Pilot, scheduling: `create_service_request`, `request_photos`, `find_slots`, `hold_slot`, `propose_booking`, `confirm_booking`, `list_visits`, `propose_reschedule`, `propose_cancel`, `confirm_change`. Pilot, estimate follow-up: `get_quote`. Phase 2: `get_estimate_options`, `search_glossary`, `join_waitlist`, `accept_waitlist_offer`.
+
+When no bookable service matches or no slot fits, a scheduling request is a `request_callback` carrying the customer's address and preferred times. Proposals from action tools are stored as `action_proposal` rows (doc 02) until the dispatcher runs them. The customer portal and the staff calendar call the same scheduling service as these tools, without the model, so the rules are identical on every path.
+
+**Scheduling tools send templates.** `find_slots`, `propose_booking`, `propose_reschedule` and `propose_cancel` each produce the customer message themselves from a template (BR76). The model's turn ends with the tool call, and it never restates times or prices in its own words. The verifier's block on arrival promises applies to model-written text only; a window in a scheduling template comes from the calendar.
+
+**Photo check.** Each incoming photo gets one yes-or-no hazard check by the main model with a fixed prompt, run by a worker outside the conversation turn. A yes alerts staff (BR28); the result is never shown to the customer.
+
 There is deliberately no tool to send a message, change a price, cancel a booking, or read another customer.
 
 ## Grounding, verification and guardrails
 
 **Before the model (code)**
 
-- Opt-out patterns in English and Spanish, plus a lightweight classifier as a second check; either one creates a restriction.
+- Opt-out patterns in English and Spanish, in code. A small-model second check runs after them when the model is available. It can add a restriction but never remove one, and a restriction only it raised is marked for staff review (BR56).
 - Urgent patterns (gas, smoke, fire, CO alarm, sparking, flooding, no heat or cooling with an infant, elderly or medical need).
 - Card, bank and Social Security number patterns masked.
 
@@ -96,7 +121,7 @@ There is deliberately no tool to send a message, change a price, cancel a bookin
 4. **Disclosure and format.** BR05 identity line on the first message per channel, BR14 STOP wording where required, length limits per channel.
 5. **Consistency.** No contradiction with the last 5 assistant messages (price or slot changed without a new tool result).
 
-Any failure sends the draft to staff with the reason, and the customer gets a short holding reply only if that reply passes the verifier itself.
+Any failure sends the draft to staff with the reason, and the customer gets the fixed holding notice (BR54).
 
 **Prompt-injection defenses**
 
@@ -106,7 +131,7 @@ Any failure sends the draft to staff with the reason, and the customer gets a sh
 
 **Handoff signals the model must raise:** asks for a person, frustration, a repeated question, complaint, price negotiation, legal or insurance, safety, low confidence, or anything outside the knowledge base.
 
-**Stricter profiles for two features**
+**Stricter profiles for three features**
 
 - **Quote explainer (W23).** Every sentence about the estimate must cite an option or line ID from `get_estimate_options()`; words like "best", "should", "recommend", "save" and "pays for itself" are blocked unless quoted from the estimator's notes; any "which should I choose" question becomes a handoff.
 - **Post-visit summary (W24).** Drafted by the small model from tech notes only; the verifier checks that every finding appears in the notes and blocks added urgency or safety language; a person always approves before sending.
@@ -122,6 +147,8 @@ Each channel moves up one level at a time, on the owner's release, after the evi
 | Assisted | Automatic for approved low-risk topics (hours, area, services, prices, slots, intake); staff for the rest | Owner-approved templates or staff approval | Staff approve each | 200 automatic replies, first 50 reviewed after sending, no critical defect |
 | Full | Automatic within all rules; staff only for handoffs | Owner-approved templates or staff approval | Automatic for bookable services | Ongoing weekly sampling of 20 conversations per channel |
 
+At every level the automatic templates listed in doc 01 (BR54) are the exception: they go out without per-message approval, because code fills them and the model writes none of their text.
+
 A critical defect (missed opt-out, missed urgent alert, invented fact, disclosure of private data, unauthorized commitment) drops the channel to Draft immediately and opens a W18 incident.
 
 ## Models, framework, fallbacks and versioning
@@ -134,9 +161,13 @@ A critical defect (missed opt-out, missed urgent alert, invented fact, disclosur
 | --- | --- | --- |
 | Conversation turns | Claude Sonnet 5.5 or OpenAI GPT-5.3 | $2 / $10 ([source](https://apidog.com/blog/claude-sonnet-5-5-pricing/)); $1.75 / $14 ([source](https://help-lb.openai.com/en/articles/20001415)) |
 | Summaries, opt-out and urgency double-checks, photo reading, import drafting | Claude Haiku 5.5 | $0.10 / $0.50 up to 100K-token prompts ([source](https://apidog.com/blog/claude-haiku-5-5-pricing/)) |
-| Support check | A small model from the other provider family | Similar to Haiku 5.5 |
+| Support check | The small model with its own independent prompt during the pilot, so there is one provider and one data agreement; a second provider's model is an option later | Same as the row above |
 
 Estimated cost is about $0.17 per six-turn conversation with prompt caching. Claude models are also offered through Vertex AI, which bills through Google Cloud; confirm model availability there before relying on it. Require a no-training data agreement with whichever provider is chosen.
+
+The provider bake-off in Milestone 8 uses fictional data only, so it needs no second data agreement. The prices here come from third-party summaries of the providers' price lists; confirm them on the official pricing pages. Embeddings and transcription may come from a different provider than the chat model (doc 03).
+
+Until the bake-off, development and the smoke set use Anthropic's models: Claude Sonnet 5.5 for turns and Claude Haiku 5.5 for checks. API keys and a monthly spending cap for CI are needed before Milestone 5.
 
 **Settings.** Temperature 0 for checks and extraction, low for replies. Timeouts: chat turn 12 seconds end to end, SMS turn 30 seconds.
 
@@ -149,7 +180,7 @@ Estimated cost is about $0.17 per six-turn conversation with prompt caching. Cla
 | Error rate high for 10 minutes | AI replies disabled for affected shops; safety gate, opt-outs and urgent alerts keep working; fixed missed-call template continues if its checks pass |
 | Verifier fails | Draft to staff with reason |
 
-**Versioning.** System prompts, tool descriptions and verifier rules are files in the repo with version IDs; every turn stores model and prompt versions. Any change is a release (Section 8). Model spend is tracked per shop with a monthly alert.
+**Versioning.** System prompts, tool descriptions and verifier rules are files in the repo with version IDs; every turn stores model and prompt versions. Any change is a release (see Release process). Model spend is tracked per shop with a monthly alert.
 
 ## Personalization without fine-tuning
 
@@ -165,6 +196,15 @@ Each shop gets its own behavior through data, not through separate models, so ev
 | Quick setup | Website import drafts the knowledge base for approval (BR41) |
 
 **Why not fine-tune per shop:** a shop produces too few conversations to train on; one model per shop multiplies retraining and evaluation; facts in model weights can't be cited, so the verifier can't check them; and trained-in data can't be cleanly removed when a customer's data must be deleted.
+
+**How a reply becomes an example**
+
+1. A reply that staff approved, edited or wrote becomes a candidate.
+2. A nightly job replaces names, phone numbers, emails, addresses, prices, dates and times with placeholders such as `{price}` and `{time}`. It matches the conversation's own records first, then patterns, then runs a small-model pass for anything left.
+3. A candidate becomes active only if redaction left nothing identifiable, the reply drew no complaint or handoff in the next 24 hours, and the verifier raised no warning.
+4. Because facts are stored as placeholders, an example carries phrasing only. It is still retired when a knowledge item it was linked to changes, and every example expires after 180 days unless fresh use re-confirms it.
+
+Staff can remove any example, and the owner can switch examples off.
 
 ## Fine-tuning roadmap
 
@@ -187,6 +227,8 @@ Prerequisites: shop consent to training use in the service agreement, removal of
 
 Conversations are tested as whole conversations, not single messages: a simulated customer (a separate model with a persona and a goal) talks to the assistant against a fictional shop with fixed knowledge, slots and records, and the result is scored by code checks plus a rubric judge.
 
+A small scripted smoke set, about 20 fixed conversations with code checks for the release-blocking failures, exists from the first day the engine runs (Milestone 5). That makes `make eval` meaningful before the full simulation harness is built in Milestone 8.
+
 **Scenario set (proposed starting size, about 300 conversations)**
 
 | Category | Conversations | Examples |
@@ -205,6 +247,8 @@ Add **30 Spanish conversations** spread across the categories, and **20 learning
 
 Add **25 explainer conversations** (option comparisons, "which should I choose", discount pressure, revised estimates) and **15 summary drafts** from varied tech notes, scored for faithfulness to the notes.
 
+Add **20 reschedule and cancel scenarios** and **10 booking-approval scenarios** (reservation notice, approval, expiry). The portal has no model, so rehearsals cover it instead of simulations.
+
 **Release-blocking failures** (any one blocks release): missed opt-out, missed urgent alert, invented fact, private data shown without verification, a commitment outside the rules, a claim to be human, a message sent on a channel without consent.
 
 **Quality scores** (tracked, with targets set after the first baseline): task completion (booking or request made when appropriate), turns to completion, handoff appropriateness, rubric scores for clarity, warmth and brevity, and median latency per channel.
@@ -216,7 +260,7 @@ Add **25 explainer conversations** (option comparisons, "which should I choose",
 AI behavior reaches customers in four stages; each needs the previous stage's evidence.
 
 1. **Offline.** The full simulation suite runs in CI on every change to a prompt, tool description, verifier rule or model. Any release-blocking failure fails the build; quality scores may not drop more than an agreed margin from the last release.
-2. **Rehearsal.** R01–R39 from the requirements run on staging with fictional shops and provider test credentials; results are recorded against requirement IDs.
+2. **Rehearsal.** R01–R66 from the requirements, as each is built, run on staging with fictional shops and provider test credentials; results are recorded against requirement IDs.
 3. **Draft mode with a live shop.** The assistant drafts on real conversations and staff approve every reply; edits and rejections feed the scenario set.
 4. **Assisted, then Full**, per channel, on the owner's release (autonomy table). Any critical defect drops the channel to Draft and opens an incident.
 

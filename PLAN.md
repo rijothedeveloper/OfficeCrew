@@ -2,10 +2,16 @@
 
 Working plan for Claude Code. Read this at the start of every task. Work on the first unchecked
 item in the current milestone unless told otherwise. When an item is done, tick it, add a one-line
-note under **Progress log**, and stop for review. Specs live in `docs/`; rules live in `CLAUDE.md`.
+note under **Progress log**, and stop for review. Specs live in `docs/` (called doc 00 to doc 05
+here; file names are in `CLAUDE.md`); rules live in `CLAUDE.md`.
 
 **Status:** Milestone 0 · in progress
 **Target:** pilot-ready on staging with fictional shops, then one live shop in Draft autonomy
+
+**Pilot scope:** W01–W06, W10–W15, W17–W21, W25–W30. Booking, reschedule and cancel, visit
+reminders, the shop calendar, route planning, the customer portal and two-way Jobber sync are
+in the pilot. Each
+shop uses the built-in calendar or Jobber. Housecall Pro and ServiceTitan are phase 2. No payments.
 
 ---
 
@@ -13,6 +19,7 @@ note under **Progress log**, and stop for review. Specs live in `docs/`; rules l
 
 - Code, migrations and tests merged on a branch with a PR
 - `make test` passes; `make eval` passes if prompts, tools, verifier, retrieval or models changed
+  (from Milestone 5 this is the smoke set, from Milestone 8 the full suite)
 - Related rehearsal tests (R-IDs) added or updated and passing
 - No secrets, message text, phone numbers or emails in logs
 - Docs updated if behavior differs from the spec (ask first)
@@ -27,42 +34,82 @@ note under **Progress log**, and stop for review. Specs live in `docs/`; rules l
 - [ ] dbmate wired up; `make dev`, `make test`, `make migrate` working
 - [ ] FastAPI `api` app and `worker` entrypoint that both start and pass `/healthz`
 - [ ] GitHub Actions: lint, type-check, test on pull request
+- [ ] Choose the SMS provider (default Twilio; Telnyx is the alternative) and start 10DLC
+      registration now; signatures differ, so Milestone 4 depends on this
+- [ ] Anthropic API key and embedding API access as local and CI secrets, with a monthly
+      spending cap for CI (needed from Milestone 5)
+- [ ] Decide the embedding model and record its output size (it fixes `vector(n)` in Milestone 1);
+      confirm whether the chat-model provider offers embeddings and transcription
 
-**Exit:** a fresh clone runs `make dev` and `make test` green.
+**Exit:** a fresh clone runs `make dev` and `make test` green; embedding size logged in Decisions.
 
 ## Milestone 1 · Core data model
 
-Spec: `docs/02-data-model.md`
+Spec: doc 02
 
-- [ ] Migrations: shop, staff_user, channel_config, customer, contact_point, site, consent,
-      restriction, conversation (with `language`), message, turn, tool_call, action, job, task,
-      policy_version, knowledge_item (with `embedding vector`), style_profile, audit_event
+- [ ] Core tables: shop, staff_user, channel_config, channel_endpoint, customer (with provisional
+      flag), contact_point, site, consent (grant and revoke rows), restriction (scope, channel,
+      state), conversation (with `language`), message, turn, tool_call, draft, approval,
+      action_proposal, action, task, policy_version, system_template, audit_event
+- [ ] Infrastructure tables: inbound_event, job
+- [ ] Knowledge tables: knowledge_item and bookable_service (versioned rows, `embedding` on
+      knowledge_item), style_profile
+- [ ] Pilot workflow tables: chat_session, form_submission, call, decision, estimate_revision,
+      quote_link, job_record, financial_entry, brief_subscription, daily_brief
 - [ ] Learning tables: knowledge_import, knowledge_draft, approved_example (with `embedding`),
       knowledge_gap, copilot_suggestion
-- [ ] Row-level security on `shop_id` for every table, with a test that tries cross-shop access
-      (including vector search)
+- [ ] Database roles from doc 02: app_tenant, ingest_writer, queue_runner, operator_ro, retention,
+      migrator; row-level security on every tenant table
+- [ ] Tests that try cross-shop access (including vector search) and that prove each narrow role
+      can't read tenant content
 - [ ] Unique constraints, HNSW indexes, insert-only grants, example-retirement trigger
-- [ ] Seed script with two fictional shops (Valley Air and one other) and test customers
+- [ ] Seed script with two fictional shops (Valley Air and one other), test customers and the
+      BR54 system templates in English and Spanish
 
-**Exit:** constraint and RLS tests pass; seeds load.
+- [ ] Scheduling and portal tables: service_request, booking, technician, technician_service,
+      working_hours,
+      time_block, slot_hold, visit_change, route_plan, travel_time, portal_link, portal_session,
+      visit_reminder, job_system_connection, external_ref, sync_run; calendar source on shop;
+      latitude and longitude on site; exclusion constraint against overlapping bookings and holds
+
+- [ ] Supporting tables from doc 02 "More pilot tables": photo, conversation_session,
+      one_time_code, service_area, shop_holiday, coverage_contact, alert, estimate_line_item,
+      retirement, embedding, calendar_reservation, operator, operator_grant
+- [ ] Enums from doc 02 (channel, contact_point kind, consent purpose, action kind,
+      action_proposal kind); approval points at a draft or an action_proposal
+- [ ] One login per service with `SET LOCAL ROLE` per transaction and forced row-level security;
+      operator pause function
+
+Phase 2 tables (marketplace_lead, review_request, waitlist tables, estimate_option,
+visit_summary) are added with their features.
+
+**Exit:** constraint, role and RLS tests pass; seeds load.
 
 ## Milestone 2 · Policy engine and state machines
 
-Spec: `docs/01-requirements-and-workflows.md` BR22–BR24, BR35; data model state tables
+Spec: doc 01 BR22–BR24, BR35, BR54–BR56; doc 02 state tables
 
-- [ ] Pure-function policy engine: restrictions, permissions/consent, contact hours, limits,
-      autonomy decision (send / approve / hand off)
-- [ ] State machine transitions for conversation, action, approval, task (reject invalid moves)
+- [ ] First: write the full transition tables for turn, task, action_proposal, slot_hold,
+      route_plan, service_request and booking, consistent with doc 02, and log them in Decisions
+      for review
+- [ ] Pure-function policy engine: restriction scopes, permissions and consent, contact hours in
+      the shop's timezone, limits, pause rules with the system-notice exceptions, autonomy
+      decision (send / approve / hand off)
+- [ ] State machine transitions for conversation, turn, action, approval, action_proposal, task,
+      restriction, estimate decision, booking, slot_hold, route_plan (reject invalid moves)
 - [ ] Property-based tests (hypothesis) for limits and restriction precedence
 
 **Exit:** 100% branch coverage on `app/core`.
 
 ## Milestone 3 · Queue and dispatcher (send-once)
 
-Spec: `docs/03-system-architecture.md` turn pipeline and send-once; W17, BR35–BR37
+Spec: doc 03 turn pipeline and send-once; W17, BR35–BR37
 
-- [ ] Postgres job queue with SKIP LOCKED, run_at, attempts, dead letter; LISTEN/NOTIFY wake-up
-- [ ] Dispatcher: reserve action, final check, call connector, record outcome, `uncertain` path
+- [ ] Postgres job queue with SKIP LOCKED, run_at, attempts, dead letter; LISTEN/NOTIFY wake-up;
+      poller runs as `queue_runner`, handlers as `app_tenant`
+- [ ] Dispatcher: reserve action with the BR35 checks, re-run the stop checks in the transaction
+      that marks it submitted, call connector, record accepted, failed or uncertain; sweep rows
+      stuck in submitted to uncertain; chained actions under one approval
 - [ ] Fake SMS connector with configurable success, failure, timeout
 - [ ] Reconciliation job for uncertain actions
 - [ ] Tests: R21 (timeout), double-submit, parallel workers, stop-before-send (BR37)
@@ -71,87 +118,212 @@ Spec: `docs/03-system-architecture.md` turn pipeline and send-once; W17, BR35–
 
 ## Milestone 4 · SMS ingest and safety gate
 
-Spec: W04, W03 steps 1–4, BR14; `docs/04-integration-specs.md` SMS
+Spec: W04, W03 steps 1–4, BR14, BR54–BR55; doc 04 SMS
 
-- [ ] Webhook endpoint with signature verification (fake provider signatures in tests)
-- [ ] `inbound_event` store and normalizer: message, contact point, conversation linking
-- [ ] Safety gate: opt-out patterns (English, Spanish), urgent patterns, automated-message skip
-- [ ] Restriction creation, opt-out confirmation in the customer's language, urgent task creation
+- [ ] Webhook endpoint with signature verification (fake provider signatures in tests), running
+      as `ingest_writer`; route by `channel_endpoint`; quarantine unroutable events
+- [ ] Card and ID-number masking at ingest with the exact patterns in doc 01 ("What is masked");
+      model and serial numbers never masked
+- [ ] Normalizer: message, contact point, provisional customer, conversation linking and reopening
+- [ ] Safety gate in code: opt-out patterns (English, Spanish), urgent patterns, automated-message skip
+- [ ] Restriction creation with scopes (BR55); provider STOP events recorded; staff task when a
+      customer texts after opting out
+- [ ] System notices through the dispatcher: opt-out confirmation, urgent safety notice, holding
+      notice; one combined text when a message is both urgent and an opt-out; urgent notice to
+      an opted-out contact at most once in 24 hours; language rule without the model
+- [ ] Urgent task creation; staff alerts by text with an acknowledge link, escalating to backup
+      and fallback after 5 minutes each
 - [ ] Debounce: one turn per burst
-- [ ] Tests: R01, R02, R07, R27
+- [ ] Tests: R01, R02, R07, R27, R41, R63, R64
 
 **Exit:** opt-outs and urgent alerts work with the AI disabled, in English and Spanish.
 
 ## Milestone 5 · Conversation engine (Draft autonomy)
 
-Spec: `docs/05-ai-conversation-design.md`; W03, BR05–BR13, BR44
+Spec: doc 05; W03, BR05–BR13, BR44, BR56
 
 - [ ] `LlmClient` over the provider SDK with prompt caching and structured outputs; versioned prompts
 - [ ] Model routing: main model for turns, small model for checks and summaries
 - [ ] Embeddings + `pgvector` retrieval for knowledge items
-- [ ] Context builder: conversation, verified records, knowledge, style profile, language,
-      approved examples (empty at first)
-- [ ] Read tools: search_knowledge, get_service, check_service_area, get_customer_summary
-- [ ] Action-proposal tools: request_callback, hand_off (others in Phase 2)
+- [ ] Context builder: conversation, rolling summary, verified records, knowledge, style profile,
+      language, approved examples (empty at first)
+- [ ] Read tools: search_knowledge, get_service, check_service_area, get_customer_summary, get_coverage
+- [ ] Action tools: verify_identity, request_callback (also carries scheduling requests), hand_off;
+      proposals stored as action_proposal rows
 - [ ] Agent loop with max 4 tool rounds and structured footer
-- [ ] Verifier: claim check (examples never citable), support check, blocked content, disclosure, format
-- [ ] Gate to approval queue (Draft); fallbacks for model errors
+- [ ] Verifier, all five checks: claim, support, blocked content, disclosure and format, consistency
+- [ ] Task handoff vs full handoff (BR10); draft approval is not a takeover (BR11)
+- [ ] Model second check for opt-outs with pending_review restrictions (BR56); model-raised
+      urgency alerts staff and sends the notice at once (BR75)
+- [ ] Automatic-template registry matching the BR54 list; one handoff template with optional
+      name and time blanks; holding notice at most once per waiting period
+- [ ] Gate to approval queue (Draft); turn states blocked and failed; holding notice on failure
+- [ ] Eval smoke set: about 20 scripted conversations with code checks for release-blocking
+      failures; `make eval` target wired into CI
 - [ ] Turn tracing with OpenTelemetry (context size, tools, checker, cost, latency)
-- [ ] Tests: R03, R04, R05, R06, R08, R22, R24
+- [ ] Tests: R03, R04, R05, R06, R08, R22, R24, R40
 
-**Exit:** fictional English and Spanish conversations produce grounded drafts in the approval queue.
+**Exit:** fictional English and Spanish conversations produce grounded drafts in the approval
+queue, and `make eval` runs the smoke set.
 
 ## Milestone 6 · Staff app and copilot
 
 Spec: W14, W18, BR43
 
+- [ ] Notification email service wired up (needed for sign-in links)
 - [ ] Staff sign-in (passkeys or magic link), roles per shop
 - [ ] Approval queue with one-tap approve; edit, reject, defer, reassign
 - [ ] Conversation view with two-line summary, "what changed", takeover and release
-- [ ] Voice dictation → checked reply preview; slot-conflict warning; override reason recorded
+- [ ] Voice dictation → checked reply preview; override reason recorded (choose transcription service)
 - [ ] Suggested next step on tasks (never auto-sent)
 - [ ] Tasks: owner, backup, due time, overdue alerts, urgent alerts with fallback
 - [ ] Shop and channel pause switches; owner-only release (BR38)
+- [ ] Minimal operator view: pause switches, feed health, uncertain actions, dead-letter jobs
 - [ ] Mobile performance: queue loads in under 3 seconds on a phone connection
-- [ ] Tests: R23, R29
+- [ ] Tests: R23, R42
 
 **Exit:** a staff member can run a full conversation from a phone, including by voice.
 
 ## Milestone 7 · Website chat and contact forms
 
-Spec: W05, W06, BR15–BR18, BR42; integration specs chat widget and forms
+Spec: W05, W06, BR15–BR18, BR42, BR54; doc 04 chat widget and forms
 
-- [ ] Chat widget (`widget/`): disclosure header, typing indicator, consent checkbox, language labels
-- [ ] Quick-reply buttons, photo upload, address autocomplete with server-side area check
-- [ ] Chat gateway: sessions, WebSocket with SSE fallback, bot check, rate limits, CORS
+- [ ] Chat widget (`widget/`, TypeScript + esbuild, Shadow DOM): disclosure header, typing
+      indicator, whole verified replies, consent checkbox, language labels
+- [ ] Quick-reply buttons (yes/no, choices, person), photo upload, address autocomplete with
+      server-side area check. Slot buttons arrive with Milestone 7A
+- [ ] Chat gateway: sessions (idle at 30 minutes, closed at 24 hours), WebSocket with SSE
+      fallback, Turnstile bot check, rate limits, CORS
+- [ ] `move_channel` tool with recorded consent (BR15)
 - [ ] Card-number masking in browser and server
 - [ ] Form endpoint with consent evidence, spam checks, duplicate merge
-- [ ] First text within 2 minutes in contact hours; email fallback without consent; two follow-ups max
-- [ ] Tests: R09, R10, R11, R12, R13, R28
+- [ ] Form first text from the owner-approved template within 2 minutes in contact hours; one
+      notification email when there is no SMS consent; two follow-ups max
+- [ ] Tests: R09, R10, R11, R12, R13
 
 **Exit:** a test website hosts the widget and form, and both flow into one conversation.
 
+## Milestone 7A · Scheduling core
+
+Spec: W12, W13, W25, BR28–BR31, BR57–BR59; doc 02 scheduling tables; doc 05 tool catalog
+
+- [ ] `app/scheduling`: pure rules for slot search (qualified technicians only, working hours,
+      blocks, service duration, fixed travel buffer for now), holds with expiry, booking,
+      reschedule and cancel with cutoff
+- [ ] Technician skills: per-technician list of bookable services (BR71); assignment rule that
+      picks among qualified technicians by least added driving, then lighter day (BR72)
+- [ ] Dispatcher actions for booking, move and cancel; a move is one transaction (BR57)
+- [ ] Job intake (W12): safety screen, details, photos onto the service request; tools
+      create_service_request and request_photos
+- [ ] Booking tools: find_slots, hold_slot, propose_booking, confirm_booking; one-tap staff
+      approval of each booking until the owner releases automatic booking
+- [ ] Scheduling messages as code-filled templates sent at once, slots re-checked at dispatch
+      (BR76); reservation notice and reservation expiry while approval is pending (BR77)
+- [ ] Promised arrival window plus planned start and duration; `calendar_reservation` writes
+- [ ] Photo hazard check by the model, alerting staff (BR28)
+- [ ] Reschedule and cancel tools: list_visits, propose_reschedule, propose_cancel, confirm_change
+- [ ] Confirmation, change and cancellation notices as owner-approved templates
+- [ ] Visit reminders (W30): one per booked window, 24 hours ahead inside contact hours, by text
+      or one email; rescheduled on a move, canceled on a cancel; final check at send time;
+      skipped reminders on the morning list
+- [ ] Slot quick-reply buttons in web chat (BR42)
+- [ ] Smoke-set scenarios for booking, reschedule and cancel
+- [ ] Tests: R18, R19, R20, R28, R43, R44, R45, R56, R58, R59, R60, R61, R65. R58 uses seeded
+      coordinates and a fake travel-time source until Milestone 7B
+
+**Exit:** a fictional customer books, moves and cancels a tune-up by SMS and web chat, with no
+double booking under parallel requests.
+
+## Milestone 7B · Shop calendar and route planning
+
+Spec: W26, W27, BR60–BR64; doc 03 scheduling components; doc 04 maps and routing
+
+- [ ] Choose the calendar library after a licence check for per-technician lanes; log the decision
+- [ ] Technician setup: working hours, time off, blocks, services each can perform
+- [ ] Calendar page: day and week views, technician lanes, unscheduled list, drag to schedule,
+      move, reassign and resize; phone "Move" flow
+- [ ] Server-side drop validation with warnings and override reason; staff drop releases a hold (BR61)
+- [ ] Customer notice or "already told" note on any change to a confirmed window (BR62)
+- [ ] Maps connector: geocode sites on save; cached drive times (Routes API route matrix)
+- [ ] Travel-aware slots replace the fixed buffer; fallback to the buffer when maps is down
+- [ ] Optimize a day: suggested order per technician, before and after drive time, one-tap apply,
+      confirmed windows never moved (BR63); nightly suggestion job
+- [ ] Technician day view with ordered stops and map links
+- [ ] Copilot slot-conflict warning in the conversation view
+- [ ] Tests: R29, R46, R47, R48, R49, R57, R66
+
+**Exit:** staff run a two-technician day on the calendar from a phone and a laptop, and the
+assistant's offers match what the calendar shows.
+
+## Milestone 7C · Customer portal
+
+Spec: W28, BR65–BR67; W15 for the quote section
+
+- [ ] Portal link (hashed token carried in the URL fragment, expiry, revoke) and one-time code
+      session per device; portal bookings follow the staff-approval rule (BR77)
+- [ ] Upcoming visits, requests in progress, past visits; quotes section links to the W15 page
+      once Milestone 11 builds it
+- [ ] Book, reschedule and cancel through the scheduling service; photo upload; ask a question
+      (continues the conversation); contact preferences and opt-out (BR55)
+- [ ] Public-page hardening: noindex, rate limits, Turnstile on the code request, no tokens in logs
+- [ ] Tests: R50, R51
+
+**Exit:** a customer with only a link and their phone can see, move and cancel a visit, and
+every change appears on the calendar and in the audit trail.
+
+## Milestone 7D · Jobber connector
+
+Spec: W29, BR60, BR68–BR70; doc 04 "Jobber in the pilot"; doc 02 job-system sync tables
+
+- [ ] Before any code: in Jobber's GraphiQL explorer with a test account, confirm reads (team
+      members, visits, clients, properties) and writes (create, move, cancel a visit); log the
+      result in Decisions. Anything unsupported becomes a staff task (BR70)
+- [ ] Ask Jobber whether a private app is enough for pilot shops or the app needs review
+- [ ] Create the Jobber test account now (it expires after 90 days) and use a tunnel to the
+      local `api` for webhooks until staging exists
+- [ ] OAuth connect flow in onboarding; tokens in Secret Manager; pinned API version header
+- [ ] GraphQL client with query-cost backoff and paging
+- [ ] Import: team members to technicians, upcoming visits to the mirror, client matching by
+      verified phone or email
+- [ ] Webhook endpoint with signature check into `inbound_event`; mirror updates; disconnect handling
+- [ ] Reconcile job for the next 14 days every 15 minutes; `sync_run` records
+- [ ] Write-through dispatcher actions for booking, move and cancel with `uncertain` reconciliation
+- [ ] Quotes read for estimate import and requests for job intake, where the schema allows;
+      unlisted-service visits mirrored as busy time
+- [ ] Live re-read of the technician's day before each confirmation
+- [ ] Per-shop setting for who sends confirmations and reminders (Jobber or OfficeCrew); R62
+- [ ] Outage path: pause booking, fall back to scheduling tasks, alert owner and operator
+- [ ] Calendar page and route suggestions work unchanged on a Jobber shop
+- [ ] Tests: R52, R53, R54, R55
+
+**Exit:** on a Jobber test account, a visit booked by text appears in Jobber, a visit moved in
+Jobber moves in OfficeCrew, and neither side ever shows a visit the other lacks for more than
+15 minutes.
+
 ## Milestone 8 · Evaluation harness and model choice
 
-Spec: AI design "Evaluation", "Release process", "Model choice"
+Spec: doc 05 "Evaluation", "Release process", "Model choice"
 
-- [ ] Simulated-customer runner against a fictional shop with fixed knowledge, slots and records
+- [ ] Simulated-customer runner against a fictional shop with fixed knowledge and records
 - [ ] Code checks for release-blocking failures; rubric judge for quality scores
-- [ ] First 100 scenarios across all categories incl. 30 Spanish; grow to about 300 + 20 learning
-- [ ] Bake-off: Claude Sonnet 5.5 vs GPT-5.3 for turns; record failures, scores, cost per turn
-- [ ] `make eval` in CI for prompt, tool, verifier, retrieval and model changes
-- [ ] Daily online scoring job design (runs in production from Milestone 11)
+- [ ] First 100 scenarios across pilot categories incl. 30 Spanish; grow toward the full set as
+      phase 2 features arrive
+- [ ] Bake-off on fictional data: Claude Sonnet 5.5 vs GPT-5.3 for turns; record failures,
+      scores, cost per turn; confirm prices on the official pricing pages
+- [ ] `make eval` in CI runs the full suite for prompt, tool, verifier, retrieval and model changes
+- [ ] Daily online scoring job design (runs in production from Milestone 12)
 
 **Exit:** main model chosen and logged in Decisions; zero release-blocking failures.
 
 ## Milestone 9 · Onboarding and learning loop
 
-Spec: W02 website import, BR41, BR44, BR45; integration specs website import
+Spec: W02 website import, BR41, BR44, BR45; doc 04 website import; doc 05 personalization
 
 - [ ] Website importer (robots rules, rate limit, source URLs) → knowledge drafts
 - [ ] Owner review screen: approve, edit, discard; prices and areas flagged
 - [ ] Style profile settings screen
-- [ ] Approved-example pipeline: redact, embed, tag, retrieve, retire on fact change
+- [ ] Approved-example pipeline: candidate → placeholder redaction → promotion rules → retrieval;
+      retirement on fact change and 180-day expiry
 - [ ] Weekly knowledge-gap report with "add a knowledge item" → owner approval
 - [ ] Tests: R26, R30, R31
 
@@ -159,35 +331,39 @@ Spec: W02 website import, BR41, BR44, BR45; integration specs website import
 
 ## Milestone 10 · Google Cloud staging
 
-Spec: architecture "Google Cloud stack" and "Deployment with Terraform and GitHub Actions"
+Spec: doc 03 "Google Cloud stack" and "Deployment with Terraform and GitHub Actions"
 
 - [ ] `infra/bootstrap`: state bucket, CI service account, Workload Identity Federation
-- [ ] `infra/modules/app`: Cloud Run api/worker/migrate, Cloud SQL with pgvector, secrets, buckets,
-      Pub/Sub, alerts
+- [ ] `infra/modules/app`: Cloud Run api/worker/migrate, Cloud SQL with pgvector and the database
+      roles, secrets, buckets, alerts (region us-west1, project `officecrew-staging`)
 - [ ] `envs/staging` applied from CI
 - [ ] `deploy.yml`: build, migrate, deploy, smoke test, short conversation simulation
 - [ ] Real SMS provider in staging with a test number
 
-**Exit:** merge to `main` deploys to staging automatically; all rehearsals pass there.
+**Exit:** merge to `main` deploys to staging automatically; every rehearsal built so far passes there.
 
 ## Milestone 11 · Pilot workflows
 
-Spec: W10, W11, W15, W19, W20
+Spec: W10, W11, W15, W19, W20, W21
 
-- [ ] Estimate import, matching, eligibility, enrollment cap, reminders on day 2 and 7 (W10)
-- [ ] Missed-call detection and one text per 24 hours (W11); R17
-- [ ] Secure quote link page (W15)
+- [ ] Estimate import from the fixed CSV layout (doc 01, W10), matching, eligibility, enrollment cap, reminders on day 2 and 7 (W10),
+      using the estimate decision states in doc 02
+- [ ] Secure quote link page (W15) and the `get_quote` tool
+- [ ] Missed-call detection and one text per 24 hours (W11)
 - [ ] Morning list and weekly report incl. learning and gap sections (W19)
 - [ ] Owner daily brief: subscriptions, metrics snapshot by code, highlight phrasing, detail filter,
-      send from the Logic Shades notification number (W21); R32, R33
+      send from the Logic Shades notification number (W21)
+- [ ] Retention job with the doc 02 schedule
+- [ ] Operator dashboard: queue depth, turn latency, handoff and block rates, model spend
 - [ ] Closeout checklist (W20)
-- [ ] Tests: R16, R18 (intake basics), R25 as applicable
+- [ ] Tests: R16, R17, R32, R33
 
-**Exit:** a full pilot rehearsal runs end to end on staging.
+**Exit:** a full pilot rehearsal runs end to end on staging; all pilot rehearsals pass.
 
 ## Milestone 12 · Production and first shop
 
-- [ ] `envs/prod` with approval gate; production 10DLC registration complete
+- [ ] `envs/prod` (`officecrew-prod`) with approval gate; `api` min 1 instance; production 10DLC
+      registration complete
 - [ ] First shop setup (W01, W02) with website import and sending off
 - [ ] Draft autonomy on SMS and web chat; review every reply
 - [ ] Daily online scoring and per-shop spend alerts live
@@ -197,24 +373,25 @@ Spec: W10, W11, W15, W19, W20
 
 ## Phase 2 (after pilot results)
 
-- [ ] Job intake with photos (W12) and job-system connector for the first shop's system
-- [ ] Booking standard services (W13); R19, R20
+- [ ] Housecall Pro and ServiceTitan connectors on the same sync design as Jobber (W29)
 - [ ] Waitlist and cancellation fill: slot watcher, ranking, one-at-a-time offers (W22); R34, R35
 - [ ] Quote explainer: estimate options import, glossary, stricter verifier profile (W23); R36, R37
 - [ ] Post-visit summary: completion trigger, notes and photos, approval, separate from reviews (W24); R38, R39
 - [ ] Email conversations (W07)
 - [ ] Thumbtack and Angi (W08); R14, R15
-- [ ] Review requests (W16)
+- [ ] Review requests (W16); R25
 - [ ] Assisted, then Full autonomy per channel
 
 ## Later
 
 - [ ] Voice calls with real-time speech models (W09)
-- [ ] Season-aware and appointment reminders (marketing consent only); invoice and deposit links
+- [ ] Season-aware tune-up reminders (marketing consent only); invoice and deposit links;
+      payments in the portal
+- [ ] Assigning jobs across the whole team at once (Google Route Optimization API)
 - [ ] RCS rich messaging; WhatsApp
 - [ ] Fine-tuned opt-out/urgency classifier; distilled small model for routine turns
-- [ ] Rust edge service (ingest, chat gateway, quote page) only if the signals in
-      `docs/03-system-architecture.md` "Future: Rust edge service" appear
+- [ ] Rust edge service (ingest, chat gateway, quote page) only if the signals in doc 03
+      "Future: Rust edge service" appear
 
 ---
 
@@ -225,10 +402,35 @@ Record decisions that change or clarify the specs. Newest first.
 | Date | Decision | Why |
 | --- | --- | --- |
 | 2026-12-08 | Package manager is `uv` with a committed `uv.lock`; the app runs from source with no build step. mypy is strict for `app/core` only; every other module still needs full annotations | `uv` supplies Python 3.12 itself; matches the Milestone 0 item |
+| 2026-12-08 | Spec review fixes (44 items from the first Claude Code read-through) applied to docs 00–05 | Remove contradictions before Milestone 0 |
+| 2026-12-08 | Moved into the pilot: job intake (W12), booking (W13), reschedule and cancel (W25), drag-and-drop shop calendar (W26), route planning (W27), customer portal (W28). Supersedes the earlier same-day choice to keep booking out of the pilot | Owner decision; Jobber's AI Receptionist already books, moves and cancels visits |
+| 2026-12-08 | Second spec review (C1–C12, G1–G13, U1–U9, P1–P5) resolved in docs 01–05 | Remove contradictions before Milestone 1 |
+| 2026-12-08 | Scheduling messages are code-filled templates sent at once, even in Draft; a chosen slot stays reserved while staff approval is pending (BR76, BR77) | Draft approval would otherwise make every slot offer stale |
+| 2026-12-08 | A booking row exists only once booked; proposals live in action_proposal. A booking, move or cancel is two chained actions under one approval | Fits "no local-only visits" and send-once |
+| 2026-12-08 | START narrows an SMS `all` restriction to `sales`; urgent notice is sent even to an opted-out contact, at most once in 24 hours; model-raised urgency acts at once (BR75) | One rule to code; adviser review pending |
+| 2026-12-08 | Versioned rows are insert-only with `retirement` rows and an `embedding` side table; one `calendar_reservation` table carries the overlap constraint | Postgres can't constrain across tables; no active flags |
+| 2026-12-08 | Promised arrival window (default 2 hours) is separate from planned start and duration | Needed for overlap checks and BR63 |
+| 2026-12-08 | Default models until the bake-off: Claude Sonnet 5.5 and Claude Haiku 5.5. Default SMS provider: Twilio. Pub/Sub removed from pilot infrastructure | Unblocks Milestones 4–7 |
+| 2026-12-08 | Visit reminders in the pilot (W30): one owner-approved reminder per booked window, 24 hours ahead, sent as a BR54 system notice; blocked by any opt-out; Jobber shops pick one sender | Owner decision; fewer no-shows |
+| 2026-12-08 | Technician skills in the pilot: each technician lists the services they can perform, slots come only from qualified technicians (BR71), and the assistant offers times and assigns by least added driving (BR72) | Without skills the assistant could book a job onto a tech who can't do it |
+| 2026-12-08 | Jobber connector moved into the pilot (W29, Milestone 7D). Each shop has one calendar source: built-in, or Jobber with write-through and a synced mirror. Housecall Pro and ServiceTitan stay in phase 2 | Owner decision; lets Jobber shops join the pilot without double entry |
+| 2026-12-08 | The built-in shop calendar is the schedule of record for shops without a job system | Lets shops book without Jobber; never two calendars that can disagree |
+| 2026-12-08 | Route planning in the pilot = travel-aware slots plus a suggested visit order per technician, applied by staff; confirmed windows never move | Keeps promises to customers; team-wide assignment is later |
+| 2026-12-08 | Portal access = private link plus one-time code; no password, no payments | Smallest safe self-service surface |
+| 2026-12-08 | New milestones are numbered 7A, 7B, 7C so Milestones 8–12 keep the numbers the docs refer to | Avoid renumbering references |
+| 2026-12-08 | W15 quote link moved into the pilot | W10 reminders need the link |
+| 2026-12-08 | Action states: reserved → submitted → accepted → delivered, plus failed, canceled, uncertain | One definition across docs 01–03 |
+| 2026-12-08 | System notices (BR54) are the only unapproved sends in Draft mode; form first text is a template in Draft | Resolves Draft approval vs 2-minute first text |
+| 2026-12-08 | Restriction scopes `sales` and `all` (BR55); model-only opt-out flags are reviewed and can be dismissed (BR56) | Defines STOP across channels and false alarms |
+| 2026-12-08 | One model provider during the pilot; support check uses the small model with its own prompt | One account and one data agreement |
+| 2026-12-08 | No token streaming in web chat; whole verified replies only | Customers never see unverified text |
+| 2026-12-08 | Staff app: FastAPI + Jinja + HTMX PWA. Widget: TypeScript + esbuild. Bot check: Turnstile | Smallest stack for a solo builder |
+| 2026-12-08 | Region us-west1; `api` min 1 instance once a live shop is connected; pilot hosting about $150/month | Webhook and chat responsiveness |
+| 2026-12-08 | Masking at ingest; narrow database roles for cross-shop work; retention schedule in doc 02 | Close gaps on raw storage, RLS and deletion |
+| 2026-12-08 | Contact hours use the shop's timezone | Customers are in the service area |
+| 2026-12-08 | Product renamed OfficeCrew; "Quote Rescue" kept as the name of the estimate follow-up feature (W10). Google Cloud projects `officecrew-staging` and `officecrew-prod` | Product now covers the whole front desk; trademark and domain checks still to do |
 | 2026-12-07 | Added W21 owner daily brief (pilot) and W22 waitlist fill, W23 quote explainer, W24 post-visit summary (phase 2) | Owner engagement; busy-season revenue; higher estimate acceptance; trust after visits |
-| 2026-12-08 | Product renamed OfficeCrew; "Quote Rescue" kept as the name of the estimate follow-up feature (W10). Repo folder and Google Cloud project IDs still use `quote-rescue` until decided | Product now covers the whole front desk; trademark and domain checks still to do |
-| 2026-12-07 | Docs numbered 00–05; repo files `docs/00-…` to `docs/05-…` | One naming scheme across claude.ai and the repo |
-| 2026-12-07 | Hosted models (Sonnet 5.5 or GPT-5.3, picked by eval) + Haiku-class for checks | Reliability; cheaper than an always-on GPU at pilot volume |
+| 2026-12-07 | Hosted models (Sonnet 5.5 or GPT-5.3, picked by eval) + small model for checks | Reliability; cheaper than an always-on GPU at pilot volume |
 | 2026-12-07 | No per-shop fine-tuning; knowledge + style profile + approved examples instead | Citable facts, instant changes, clean deletion |
 | 2026-12-07 | pgvector inside Postgres for retrieval | One database, same row-level security |
 | 2026-12-07 | English and Spanish at launch | Central Valley customer base |
@@ -238,12 +440,27 @@ Record decisions that change or clarify the specs. Newest first.
 
 ## Open questions
 
-Mirror of the requirements doc; tick when answered and log the answer above.
+Tick when answered and log the answer above.
 
+- [ ] SMS provider: Twilio is assumed; say so before Milestone 4 if you prefer Telnyx
+- [ ] Embedding model and output size (Milestone 0); transcription service (Milestone 6)
+- [ ] Transactional email service and sending domain
+- [ ] Calendar library and its licence for technician lanes (Milestone 7B)
+- [ ] Google Maps Platform monthly cost at the pilot shop's visit volume
+- [ ] Can Jobber's API create, move and cancel a visit? (check in GraphiQL, Milestone 7D)
+- [ ] Does Jobber require app review before pilot shops can connect?
+- [ ] For Jobber shops: who sends confirmations and reminders, and how OfficeCrew sits beside
+      Jobber's own AI Receptionist if the shop has it
+- [ ] A pilot shop on Housecall Pro or ServiceTitan would have to schedule on the built-in
+      calendar until its connector exists
+- [ ] Each shop's cancellation cutoff and policy wording
+- [ ] Same-technician preference and two-person jobs (not in the pilot; staff handle both)
 - [ ] First pilot shops' job systems and website builders
 - [ ] Bookable services and prices for the first shop
-- [ ] Adviser review of SMS consent wording (forms, chat, missed-call texts, marketplace leads)
+- [ ] Adviser review: SMS consent wording, urgent safety notice sent after an opt-out, missed-call
+      texts, visit reminders as service messages, marketplace leads, retention periods
 - [ ] Thumbtack API terms on AI-written replies
+- [ ] OfficeCrew trademark and domain checks
 - [ ] Languages beyond English and Spanish needed later
 
 ## Progress log
