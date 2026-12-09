@@ -32,7 +32,7 @@ shop uses the built-in calendar or Jobber. Housecall Pro and ServiceTitan are ph
 - [x] Folder layout from `CLAUDE.md`
 - [x] `docker-compose.yml` with Postgres 16 and the `pgvector` extension
 - [x] dbmate wired up; `make dev`, `make test`, `make migrate` working
-- [ ] FastAPI `api` app and `worker` entrypoint that both start and pass `/healthz`
+- [x] FastAPI `api` app and `worker` entrypoint that both start and pass `/healthz`
 - [ ] Next.js app in `web/` (App Router, TypeScript strict, ESLint), with a TypeScript client
       generated from the API's OpenAPI schema; `make dev` starts it with the API
 - [ ] GitHub Actions: lint, type-check, test on pull request, for both Python and `web/`
@@ -406,6 +406,8 @@ Record decisions that change or clarify the specs. Newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-09 | The `worker` is an ASGI app served by uvicorn, like the `api`: `app.workers.main:app` and `app.api.main:app`. Its queue loops join it in Milestone 2. It publishes no OpenAPI schema or docs pages | Cloud Run runs the worker as a service, which must listen on a port and answer a health check |
+| 2026-12-09 | `/healthz` reports that the process is serving and checks no dependency | A platform that restarts instances on a failed check must not restart all of them when the database is briefly away. A readiness check that includes the database can be added with the connection pool |
 | 2026-12-08 | Postgres driver is psycopg 3 (`psycopg[binary]`), with SQL written as plain text | One driver with both sync and async APIs, `LISTEN/NOTIFY` and a pgvector adapter; the specs name no driver |
 | 2026-12-08 | dbmate runs with schema dumping off and strict ordering on; there is no `db/schema.sql`. The first migration enables pgvector; on Cloud SQL the migrator login needs `cloudsqlsuperuser` for it (Milestone 10) | The dump needs a host `pg_dump` matching the server and omits grants, which the database roles depend on. The migrations stay the only description of the schema |
 | 2026-12-08 | Integration tests use their own database, `officecrew_test`, dropped and rebuilt from the migrations by every `make test`. They fail instead of skipping when it is missing, and refuse any database not named `*_test` | Every run proves the migrations apply from zero; tests can never touch dev data; a skipped test would look like a pass |
@@ -452,6 +454,9 @@ Record decisions that change or clarify the specs. Newest first.
 
 Tick when answered and log the answer above.
 
+- [ ] Cloud Run reserves "some paths ending with `z`" and its docs advise avoiding all of them, so
+      `/healthz` may not be reachable from outside once deployed. Rename it (for example `/health`)
+      before Milestone 10?
 - [ ] SMS provider: Twilio is assumed; say so before Milestone 4 if you prefer Telnyx
 - [ ] Embedding model and output size (Milestone 0); transcription service (Milestone 6)
 - [ ] Transactional email service and sending domain
@@ -477,6 +482,7 @@ Tick when answered and log the answer above.
 
 One line per completed item, newest first: date, milestone, item, PR link.
 
+- 2026-12-09 · Milestone 0 · FastAPI `api` app and `worker` entrypoint that both start and pass `/healthz` · https://github.com/rijothedeveloper/OfficeCrew/pull/5
 - 2026-12-08 · Milestone 0 · dbmate wired up; `make dev`, `make test`, `make migrate` working · https://github.com/rijothedeveloper/OfficeCrew/pull/4
 - 2026-12-08 · Milestone 0 · `docker-compose.yml` with Postgres 16 and the `pgvector` extension · https://github.com/rijothedeveloper/OfficeCrew/pull/3
 - 2026-12-08 · Milestone 0 · Folder layout from `CLAUDE.md` · https://github.com/rijothedeveloper/OfficeCrew/pull/2
