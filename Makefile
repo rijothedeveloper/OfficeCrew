@@ -1,14 +1,18 @@
 # OfficeCrew local commands. Needs Docker, uv and dbmate on the PATH.
 #
-#   make dev       start Postgres and apply migrations to the dev database
+#   make dev       start Postgres, apply migrations, then run the api and worker with reload
 #   make migrate   apply migrations to the dev database
 #   make test      rebuild the test database from the migrations, then run every test
 #   make db        start Postgres only
+#   make api       run the api only        make worker   run the worker only
 #
 # Set OFFICECREW_DB_PORT in the environment if 5432 is taken, for example
 # `OFFICECREW_DB_PORT=5434 make test`. docker-compose.yml reads the same variable.
+# API_PORT and WORKER_PORT move the two services the same way.
 
 OFFICECREW_DB_PORT ?= 5432
+API_PORT ?= 8000
+WORKER_PORT ?= 8001
 DB_SERVER := postgres://officecrew:officecrew@127.0.0.1:$(OFFICECREW_DB_PORT)
 
 # The dev database keeps its data between runs. The test database is dropped and rebuilt
@@ -26,11 +30,17 @@ export DBMATE_NO_DUMP_SCHEMA := true
 # Refuse a migration older than one already applied instead of slotting it in.
 export DBMATE_STRICT := true
 
-.PHONY: dev migrate test db
+.PHONY: dev api worker migrate test db
 
-# The api, worker and web processes join this target with their own Milestone 0 items.
+# Runs both services side by side until Ctrl-C. `web` joins with its own Milestone 0 item.
 dev: migrate
-	@echo "Postgres is on 127.0.0.1:$(OFFICECREW_DB_PORT), database officecrew, migrations applied."
+	$(MAKE) -j2 api worker
+
+api:
+	uv run uvicorn app.api.main:app --reload --reload-dir app --host 127.0.0.1 --port $(API_PORT)
+
+worker:
+	uv run uvicorn app.workers.main:app --reload --reload-dir app --host 127.0.0.1 --port $(WORKER_PORT)
 
 migrate: db
 	dbmate up

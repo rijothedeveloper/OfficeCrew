@@ -162,14 +162,17 @@ docs/
 Fill these in as the project takes shape:
 
 ```
-make dev        # Postgres in Docker with migrations applied; api, worker and web join as they are built
+make dev        # Postgres in Docker with migrations applied, then api (port 8000) and worker (8001)
+                # with reload; web joins when it is built
 make test       # rebuild the test database from the migrations, then unit + integration tests
 make eval       # smoke set, later the conversation simulation suite (not built yet)
 make migrate    # dbmate up on the dev database
 make db         # start Postgres only
+make api        # run the api only; `make worker` runs the worker only
 ```
 
-They need Docker, `uv` and `dbmate` on the PATH. `OFFICECREW_DB_PORT` moves Postgres off port 5432.
+They need Docker, `uv` and `dbmate` on the PATH. `OFFICECREW_DB_PORT` moves Postgres off port 5432;
+`API_PORT` and `WORKER_PORT` move the two services.
 
 ## Plan and progress
 
