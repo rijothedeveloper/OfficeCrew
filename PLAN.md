@@ -31,7 +31,7 @@ shop uses the built-in calendar or Jobber. Housecall Pro and ServiceTitan are ph
 - [x] Python 3.12 project with `uv` (or Poetry), ruff, mypy (strict for `app/core`), pytest
 - [x] Folder layout from `CLAUDE.md`
 - [x] `docker-compose.yml` with Postgres 16 and the `pgvector` extension
-- [ ] dbmate wired up; `make dev`, `make test`, `make migrate` working
+- [x] dbmate wired up; `make dev`, `make test`, `make migrate` working
 - [ ] FastAPI `api` app and `worker` entrypoint that both start and pass `/healthz`
 - [ ] Next.js app in `web/` (App Router, TypeScript strict, ESLint), with a TypeScript client
       generated from the API's OpenAPI schema; `make dev` starts it with the API
@@ -406,6 +406,9 @@ Record decisions that change or clarify the specs. Newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-08 | Postgres driver is psycopg 3 (`psycopg[binary]`), with SQL written as plain text | One driver with both sync and async APIs, `LISTEN/NOTIFY` and a pgvector adapter; the specs name no driver |
+| 2026-12-08 | dbmate runs with schema dumping off and strict ordering on; there is no `db/schema.sql`. The first migration enables pgvector; on Cloud SQL the migrator login needs `cloudsqlsuperuser` for it (Milestone 10) | The dump needs a host `pg_dump` matching the server and omits grants, which the database roles depend on. The migrations stay the only description of the schema |
+| 2026-12-08 | Integration tests use their own database, `officecrew_test`, dropped and rebuilt from the migrations by every `make test`. They fail instead of skipping when it is missing, and refuse any database not named `*_test` | Every run proves the migrations apply from zero; tests can never touch dev data; a skipped test would look like a pass |
 | 2026-12-08 | Local Postgres is the `pgvector/pgvector:0.8.5-pg16` image: pgvector is pinned to 0.8.5, the version Cloud SQL lists for PostgreSQL 16. The image only makes the extension available; a migration runs `CREATE EXTENSION vector`. The container listens on `127.0.0.1:5432` (`OFFICECREW_DB_PORT` changes the port) | Local, staging and production get the same pgvector and the same setup path; a newer local version could accept SQL that Cloud SQL rejects |
 | 2026-12-08 | Tests are split into `tests/unit`, `tests/integration` and `tests/rehearsals`. Folders with no code yet hold a `.gitkeep`, removed by the item that fills them | Git does not track empty folders; matches the `tests/` line in the `CLAUDE.md` layout |
 | 2026-12-08 | Package manager is `uv` with a committed `uv.lock`; the app runs from source with no build step. mypy is strict for `app/core` only; every other module still needs full annotations | `uv` supplies Python 3.12 itself; matches the Milestone 0 item |
@@ -474,6 +477,7 @@ Tick when answered and log the answer above.
 
 One line per completed item, newest first: date, milestone, item, PR link.
 
+- 2026-12-08 · Milestone 0 · dbmate wired up; `make dev`, `make test`, `make migrate` working · PR link to follow
 - 2026-12-08 · Milestone 0 · `docker-compose.yml` with Postgres 16 and the `pgvector` extension · https://github.com/rijothedeveloper/OfficeCrew/pull/3
 - 2026-12-08 · Milestone 0 · Folder layout from `CLAUDE.md` · https://github.com/rijothedeveloper/OfficeCrew/pull/2
 - 2026-12-08 · Milestone 0 · Python 3.12 project with `uv`, ruff, mypy (strict for `app/core`) and pytest · https://github.com/rijothedeveloper/OfficeCrew/pull/1

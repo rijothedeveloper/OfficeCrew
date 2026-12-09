@@ -162,11 +162,14 @@ docs/
 Fill these in as the project takes shape:
 
 ```
-make dev        # api + worker locally against docker Postgres
-make test       # unit + integration tests
-make eval       # smoke set, later the conversation simulation suite
-make migrate    # dbmate up
+make dev        # Postgres in Docker with migrations applied; api, worker and web join as they are built
+make test       # rebuild the test database from the migrations, then unit + integration tests
+make eval       # smoke set, later the conversation simulation suite (not built yet)
+make migrate    # dbmate up on the dev database
+make db         # start Postgres only
 ```
+
+They need Docker, `uv` and `dbmate` on the PATH. `OFFICECREW_DB_PORT` moves Postgres off port 5432.
 
 ## Plan and progress
 
