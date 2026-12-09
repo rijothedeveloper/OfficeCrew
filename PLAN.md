@@ -477,7 +477,7 @@ Tick when answered and log the answer above.
 
 One line per completed item, newest first: date, milestone, item, PR link.
 
-- 2026-12-08 · Milestone 0 · dbmate wired up; `make dev`, `make test`, `make migrate` working · PR link to follow
+- 2026-12-08 · Milestone 0 · dbmate wired up; `make dev`, `make test`, `make migrate` working · https://github.com/rijothedeveloper/OfficeCrew/pull/4
 - 2026-12-08 · Milestone 0 · `docker-compose.yml` with Postgres 16 and the `pgvector` extension · https://github.com/rijothedeveloper/OfficeCrew/pull/3
 - 2026-12-08 · Milestone 0 · Folder layout from `CLAUDE.md` · https://github.com/rijothedeveloper/OfficeCrew/pull/2
 - 2026-12-08 · Milestone 0 · Python 3.12 project with `uv`, ruff, mypy (strict for `app/core`) and pytest · https://github.com/rijothedeveloper/OfficeCrew/pull/1
