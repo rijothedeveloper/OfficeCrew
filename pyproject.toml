@@ -3,7 +3,9 @@ name = "officecrew"
 version = "0.1.0"
 description = "OfficeCrew: AI front desk for small trade contractors"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "psycopg[binary]>=3.2",
+]
 
 [tool.uv]
 # The app runs from source (one container image, see doc 03); it is never built as a wheel.
