@@ -12,6 +12,8 @@ from urllib.parse import urlsplit
 import psycopg
 import pytest
 
+from tests.integration.factory import Factory
+
 
 @pytest.fixture(scope="session")
 def database_url() -> str:
@@ -35,3 +37,9 @@ def conn(database_url: str) -> Iterator[psycopg.Connection]:
     with psycopg.connect(database_url) as connection:
         yield connection
         connection.rollback()
+
+
+@pytest.fixture
+def make(conn: psycopg.Connection) -> Factory:
+    """Builds test rows on the test's connection, so they are rolled back with it."""
+    return Factory(conn)
