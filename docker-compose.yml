@@ -1,0 +1,36 @@
+# Local Postgres for development and integration tests (PLAN.md Milestone 0).
+#
+#   docker compose up -d --wait    start and wait until the database accepts connections
+#   docker compose down            stop; the data stays in the `pgdata` volume
+#   docker compose down -v         stop and delete the data
+#
+# The user and password below are for this local container only. Staging and production
+# use Cloud SQL with IAM logins (doc 03).
+
+name: officecrew
+
+services:
+  db:
+    # PostgreSQL 16 with pgvector 0.8.5, the version Cloud SQL offers for PostgreSQL 16.
+    # The image only makes the extension available: a migration runs CREATE EXTENSION,
+    # so local, staging and production are set up the same way.
+    image: pgvector/pgvector:0.8.5-pg16
+    environment:
+      POSTGRES_USER: officecrew
+      POSTGRES_PASSWORD: officecrew
+      POSTGRES_DB: officecrew
+    ports:
+      # This machine only. Set OFFICECREW_DB_PORT if 5432 is already taken.
+      - "127.0.0.1:${OFFICECREW_DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # -h forces TCP: during first start the image runs a temporary server on the
+      # socket only, which must not count as ready.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U officecrew -d officecrew"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:
