@@ -1,0 +1,76 @@
+# Lint, type-check and test Python and web/ on every pull request (PLAN.md Milestone 0).
+#
+# The steps call the same make targets as a developer does, so a green `make lint` and
+# `make test` locally means a green run here.
+
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run for the previous push.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Fail if uv.lock is out of step with pyproject.toml instead of quietly re-resolving.
+  UV_LOCKED: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+  # Keep in step with the dbmate used locally. The checksum is the one published for
+  # dbmate-linux-amd64 on that release.
+  DBMATE_VERSION: "2.37.0"
+  DBMATE_SHA256: f855e99a0f0a81322014bf686b1cb820d2b4d8074e4eadafd64b851b80ecb15a
+
+jobs:
+  check:
+    name: Lint, type-check and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # Python comes from .python-version; uv installs it.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+          enable-cache: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dbmate
+        run: |
+          curl -fsSL -o dbmate \
+            "https://github.com/amacneil/dbmate/releases/download/v${DBMATE_VERSION}/dbmate-linux-amd64"
+          echo "${DBMATE_SHA256}  dbmate" | sha256sum --check
+          sudo install -m 0755 dbmate /usr/local/bin/dbmate
+          rm dbmate
+
+      - name: Lint and type-check
+        run: make lint
+
+      # web/lib/api/openapi.json and schema.d.ts are committed. Regenerating them must
+      # change nothing; otherwise someone changed the API without running `make client`.
+      - name: Generated API client is current
+        run: |
+          make client
+          git diff --exit-code -- web/lib/api
+
+      # Starts Postgres from docker-compose.yml, rebuilds the test database from the
+      # migrations, then runs the Python and web tests.
+      - name: Test
+        run: make test
+
+      # Catches what lint and tsc cannot, such as a server-only import in a client component.
+      - name: Build web
+        run: npm run build
+        working-directory: web
