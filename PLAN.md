@@ -485,7 +485,7 @@ Tick when answered and log the answer above.
 
 One line per completed item, newest first: date, milestone, item, PR link.
 
-- 2026-12-09 · Milestone 0 · Next.js app in `web/` with a TypeScript client generated from the API's OpenAPI schema; `make dev` starts it with the API · PR link to follow
+- 2026-12-09 · Milestone 0 · Next.js app in `web/` with a TypeScript client generated from the API's OpenAPI schema; `make dev` starts it with the API · https://github.com/rijothedeveloper/OfficeCrew/pull/6
 - 2026-12-09 · Milestone 0 · FastAPI `api` app and `worker` entrypoint that both start and pass `/healthz` · https://github.com/rijothedeveloper/OfficeCrew/pull/5
 - 2026-12-08 · Milestone 0 · dbmate wired up; `make dev`, `make test`, `make migrate` working · https://github.com/rijothedeveloper/OfficeCrew/pull/4
 - 2026-12-08 · Milestone 0 · `docker-compose.yml` with Postgres 16 and the `pgvector` extension · https://github.com/rijothedeveloper/OfficeCrew/pull/3
