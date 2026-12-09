@@ -35,7 +35,7 @@ shop uses the built-in calendar or Jobber. Housecall Pro and ServiceTitan are ph
 - [x] FastAPI `api` app and `worker` entrypoint that both start and pass `/healthz`
 - [x] Next.js app in `web/` (App Router, TypeScript strict, ESLint), with a TypeScript client
       generated from the API's OpenAPI schema; `make dev` starts it with the API
-- [ ] GitHub Actions: lint, type-check, test on pull request, for both Python and `web/`
+- [x] GitHub Actions: lint, type-check, test on pull request, for both Python and `web/`
 - [ ] Choose the SMS provider (default Twilio; Telnyx is the alternative) and start 10DLC
       registration now; signatures differ, so Milestone 4 depends on this
 - [ ] Anthropic API key and embedding API access as local and CI secrets, with a monthly
@@ -406,6 +406,7 @@ Record decisions that change or clarify the specs. Newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-09 | CI is one job on every pull request that runs the same make targets as a developer: `make lint`, `make client` followed by a no-diff check, `make test`, then a web build. uv and dbmate are pinned to the versions used locally, dbmate by checksum | A green run locally means a green run in CI; the no-diff check catches generated types that were not refreshed; the build catches errors lint and `tsc` cannot |
 | 2026-12-09 | `web/` uses npm, Node.js 24.15 or later (`.nvmrc` says 24) and Vitest for unit tests. No Tailwind or other styling library yet; that is chosen with the first real screens in Milestone 6 | npm ships with Node; Vitest 5 sets the Node floor; the specs name no styling approach and adding one later is one command |
 | 2026-12-09 | The TypeScript client is `openapi-fetch` typed by `openapi-typescript`. `make client` exports the schema from the FastAPI app (no server needed) to `web/lib/api/openapi.json` and generates `schema.d.ts`; both are committed. A Python test fails when the committed schema no longer matches the API | The `web` image can build without Python; a stale schema is caught by `make test`; one small generated file instead of a generated SDK |
 | 2026-12-09 | `make test` runs the Python tests and then the web tests; `make lint` covers both sides. The Makefile turns off Next.js telemetry | One command per check for the CI item; no usage data leaves the machine by default |
@@ -485,6 +486,7 @@ Tick when answered and log the answer above.
 
 One line per completed item, newest first: date, milestone, item, PR link.
 
+- 2026-12-09 · Milestone 0 · GitHub Actions: lint, type-check, test on pull request, for both Python and `web/` · PR link to follow
 - 2026-12-09 · Milestone 0 · Next.js app in `web/` with a TypeScript client generated from the API's OpenAPI schema; `make dev` starts it with the API · https://github.com/rijothedeveloper/OfficeCrew/pull/6
 - 2026-12-09 · Milestone 0 · FastAPI `api` app and `worker` entrypoint that both start and pass `/healthz` · https://github.com/rijothedeveloper/OfficeCrew/pull/5
 - 2026-12-08 · Milestone 0 · dbmate wired up; `make dev`, `make test`, `make migrate` working · https://github.com/rijothedeveloper/OfficeCrew/pull/4
