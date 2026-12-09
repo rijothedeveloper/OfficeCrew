@@ -492,7 +492,7 @@ Tick when answered and log the answer above.
 
 One line per completed item, newest first: date, milestone, item, PR link.
 
-- 2026-12-09 · Milestone 0 · Embedding model decided: `gemini-embedding-2` at 768 dimensions; Anthropic offers no embeddings or transcription · PR link to follow
+- 2026-12-09 · Milestone 0 · Embedding model decided: `gemini-embedding-2` at 768 dimensions; Anthropic offers no embeddings or transcription · https://github.com/rijothedeveloper/OfficeCrew/pull/8
 - 2026-12-09 · Milestone 0 · GitHub Actions: lint, type-check, test on pull request, for both Python and `web/` · https://github.com/rijothedeveloper/OfficeCrew/pull/7
 - 2026-12-09 · Milestone 0 · Next.js app in `web/` with a TypeScript client generated from the API's OpenAPI schema; `make dev` starts it with the API · https://github.com/rijothedeveloper/OfficeCrew/pull/6
 - 2026-12-09 · Milestone 0 · FastAPI `api` app and `worker` entrypoint that both start and pass `/healthz` · https://github.com/rijothedeveloper/OfficeCrew/pull/5
