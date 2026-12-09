@@ -40,7 +40,7 @@ shop uses the built-in calendar or Jobber. Housecall Pro and ServiceTitan are ph
       registration now; signatures differ, so Milestone 4 depends on this
 - [ ] Anthropic API key and embedding API access as local and CI secrets, with a monthly
       spending cap for CI (needed from Milestone 5)
-- [ ] Decide the embedding model and record its output size (it fixes `vector(n)` in Milestone 1);
+- [x] Decide the embedding model and record its output size (it fixes `vector(n)` in Milestone 1);
       confirm whether the chat-model provider offers embeddings and transcription
 
 **Exit:** a fresh clone runs `make dev` and `make test` green; embedding size logged in Decisions.
@@ -406,6 +406,8 @@ Record decisions that change or clarify the specs. Newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-09 | Embedding model is `gemini-embedding-2` on Vertex AI with the output size set to 768, so the column is `vector(768)`. Queries and documents are marked with the model's prompt prefixes; it has no `task_type` field | Owner decision. Same Google Cloud account as the rest of the stack, so no second vendor or data agreement; newest generally available model, multilingual, 8,192-token inputs, reduced vectors come back normalized. pgvector 0.8.5 cannot build an HNSW index above 2000 dimensions (tested), which rules out the 3072 default; Google's benchmark gives 67.99 at 768 against 68.17 at 1536, for half the storage |
+| 2026-12-09 | Anthropic offers no embedding model and no transcription endpoint (its docs point to Voyage AI for embeddings). Embeddings come from Vertex AI; the transcription service is still chosen in Milestone 6. `text-embedding-005` and `text-multilingual-embedding-002` were ruled out because they retire on 2027-04-01 | Confirms doc 03's note that the chat-model provider may not offer them |
 | 2026-12-09 | CI is one job on every pull request that runs the same make targets as a developer: `make lint`, `make client` followed by a no-diff check, `make test`, then a web build. uv and dbmate are pinned to the versions used locally, dbmate by checksum | A green run locally means a green run in CI; the no-diff check catches generated types that were not refreshed; the build catches errors lint and `tsc` cannot |
 | 2026-12-09 | `web/` uses npm, Node.js 24.15 or later (`.nvmrc` says 24) and Vitest for unit tests. No Tailwind or other styling library yet; that is chosen with the first real screens in Milestone 6 | npm ships with Node; Vitest 5 sets the Node floor; the specs name no styling approach and adding one later is one command |
 | 2026-12-09 | The TypeScript client is `openapi-fetch` typed by `openapi-typescript`. `make client` exports the schema from the FastAPI app (no server needed) to `web/lib/api/openapi.json` and generates `schema.d.ts`; both are committed. A Python test fails when the committed schema no longer matches the API | The `web` image can build without Python; a stale schema is caught by `make test`; one small generated file instead of a generated SDK |
@@ -462,7 +464,11 @@ Tick when answered and log the answer above.
       `/healthz` may not be reachable from outside once deployed. Rename it (for example `/health`)
       before Milestone 10?
 - [ ] SMS provider: Twilio is assumed; say so before Milestone 4 if you prefer Telnyx
-- [ ] Embedding model and output size (Milestone 0); transcription service (Milestone 6)
+- [x] Embedding model and output size (Milestone 0): `gemini-embedding-2` at 768
+- [ ] Transcription service (Milestone 6). Anthropic offers none, which leaves Google Cloud
+      Speech-to-Text from doc 03's two candidates
+- [ ] Confirm `gemini-embedding-2` is served in us-west1 (otherwise use the global endpoint) and
+      its price; neither could be read from Google's pages. Check when API access is set up
 - [ ] Transactional email service and sending domain
 - [ ] Calendar library and its licence for technician lanes (Milestone 7B)
 - [ ] Google Maps Platform monthly cost at the pilot shop's visit volume
@@ -486,6 +492,7 @@ Tick when answered and log the answer above.
 
 One line per completed item, newest first: date, milestone, item, PR link.
 
+- 2026-12-09 · Milestone 0 · Embedding model decided: `gemini-embedding-2` at 768 dimensions; Anthropic offers no embeddings or transcription · PR link to follow
 - 2026-12-09 · Milestone 0 · GitHub Actions: lint, type-check, test on pull request, for both Python and `web/` · https://github.com/rijothedeveloper/OfficeCrew/pull/7
 - 2026-12-09 · Milestone 0 · Next.js app in `web/` with a TypeScript client generated from the API's OpenAPI schema; `make dev` starts it with the API · https://github.com/rijothedeveloper/OfficeCrew/pull/6
 - 2026-12-09 · Milestone 0 · FastAPI `api` app and `worker` entrypoint that both start and pass `/healthz` · https://github.com/rijothedeveloper/OfficeCrew/pull/5
