@@ -37,6 +37,10 @@ known-first-party = ["app"]
 [tool.mypy]
 python_version = "3.12"
 files = ["app", "tests"]
+# The test folders have no __init__.py. These two settings name each file by its path from
+# the repo root (tests.integration.factory), so tests can share helper modules.
+mypy_path = "."
+explicit_package_bases = true
 # Baseline for all code: every function fully annotated (CLAUDE.md conventions).
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
