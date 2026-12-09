@@ -33,7 +33,7 @@ shop uses the built-in calendar or Jobber. Housecall Pro and ServiceTitan are ph
 - [x] `docker-compose.yml` with Postgres 16 and the `pgvector` extension
 - [x] dbmate wired up; `make dev`, `make test`, `make migrate` working
 - [x] FastAPI `api` app and `worker` entrypoint that both start and pass `/healthz`
-- [ ] Next.js app in `web/` (App Router, TypeScript strict, ESLint), with a TypeScript client
+- [x] Next.js app in `web/` (App Router, TypeScript strict, ESLint), with a TypeScript client
       generated from the API's OpenAPI schema; `make dev` starts it with the API
 - [ ] GitHub Actions: lint, type-check, test on pull request, for both Python and `web/`
 - [ ] Choose the SMS provider (default Twilio; Telnyx is the alternative) and start 10DLC
@@ -406,6 +406,9 @@ Record decisions that change or clarify the specs. Newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-09 | `web/` uses npm, Node.js 24.15 or later (`.nvmrc` says 24) and Vitest for unit tests. No Tailwind or other styling library yet; that is chosen with the first real screens in Milestone 6 | npm ships with Node; Vitest 5 sets the Node floor; the specs name no styling approach and adding one later is one command |
+| 2026-12-09 | The TypeScript client is `openapi-fetch` typed by `openapi-typescript`. `make client` exports the schema from the FastAPI app (no server needed) to `web/lib/api/openapi.json` and generates `schema.d.ts`; both are committed. A Python test fails when the committed schema no longer matches the API | The `web` image can build without Python; a stale schema is caught by `make test`; one small generated file instead of a generated SDK |
+| 2026-12-09 | `make test` runs the Python tests and then the web tests; `make lint` covers both sides. The Makefile turns off Next.js telemetry | One command per check for the CI item; no usage data leaves the machine by default |
 | 2026-12-09 | The `worker` is an ASGI app served by uvicorn, like the `api`: `app.workers.main:app` and `app.api.main:app`. Its queue loops join it in Milestone 2. It publishes no OpenAPI schema or docs pages | Cloud Run runs the worker as a service, which must listen on a port and answer a health check |
 | 2026-12-09 | `/healthz` reports that the process is serving and checks no dependency | A platform that restarts instances on a failed check must not restart all of them when the database is briefly away. A readiness check that includes the database can be added with the connection pool |
 | 2026-12-08 | Postgres driver is psycopg 3 (`psycopg[binary]`), with SQL written as plain text | One driver with both sync and async APIs, `LISTEN/NOTIFY` and a pgvector adapter; the specs name no driver |
@@ -482,6 +485,7 @@ Tick when answered and log the answer above.
 
 One line per completed item, newest first: date, milestone, item, PR link.
 
+- 2026-12-09 · Milestone 0 · Next.js app in `web/` with a TypeScript client generated from the API's OpenAPI schema; `make dev` starts it with the API · https://github.com/rijothedeveloper/OfficeCrew/pull/6
 - 2026-12-09 · Milestone 0 · FastAPI `api` app and `worker` entrypoint that both start and pass `/healthz` · https://github.com/rijothedeveloper/OfficeCrew/pull/5
 - 2026-12-08 · Milestone 0 · dbmate wired up; `make dev`, `make test`, `make migrate` working · https://github.com/rijothedeveloper/OfficeCrew/pull/4
 - 2026-12-08 · Milestone 0 · `docker-compose.yml` with Postgres 16 and the `pgvector` extension · https://github.com/rijothedeveloper/OfficeCrew/pull/3
