@@ -26,8 +26,11 @@ def tables_with_shop_id(conn: psycopg.Connection, nullable: str) -> set[str]:
     return column(
         conn,
         f"""
-        SELECT table_name FROM information_schema.columns
-        WHERE table_schema = 'public' AND column_name = 'shop_id' AND is_nullable = '{nullable}'
+        SELECT c.table_name
+        FROM information_schema.columns c
+        JOIN information_schema.tables t USING (table_schema, table_name)
+        WHERE c.table_schema = 'public' AND t.table_type = 'BASE TABLE'
+          AND c.column_name = 'shop_id' AND c.is_nullable = '{nullable}'
         """,
     )
 
@@ -77,3 +80,17 @@ def test_every_foreign_key_stays_inside_one_shop(conn: psycopg.Connection) -> No
         """,
     )
     assert without_shop == set()
+
+
+def test_every_view_checks_row_level_security_as_its_caller(conn: psycopg.Connection) -> None:
+    # A view normally runs with its owner's rights, which would show every shop's rows.
+    # `security_invoker = true` makes it apply the rules of whoever queries it.
+    unsafe = column(
+        conn,
+        """
+        SELECT c.relname FROM pg_class c
+        WHERE c.relkind = 'v' AND c.relnamespace = 'public'::regnamespace
+          AND NOT coalesce(c.reloptions @> ARRAY['security_invoker=true'], false)
+        """,
+    )
+    assert unsafe == set()

@@ -134,3 +134,26 @@ class Factory:
             "detected_by": "rules",
         }
         return self.insert("restriction", **defaults | values)
+
+    def knowledge_item(self, shop: UUID, reviewer: UUID, **values: Any) -> UUID:
+        defaults = {
+            "shop_id": shop,
+            "item_key": f"fact-{self._next()}",
+            "version": 1,
+            "topic": "hours",
+            "text": "Open Monday to Friday, 8 am to 5 pm.",
+            "reviewer_id": reviewer,
+        }
+        return self.insert("knowledge_item", **defaults | values)
+
+    def bookable_service(self, shop: UUID, reviewer: UUID, **values: Any) -> UUID:
+        defaults = {
+            "shop_id": shop,
+            "service_key": f"service-{self._next()}",
+            "version": 1,
+            "name": "AC tune-up",
+            "price_cents": 8900,
+            "duration_minutes": 60,
+            "reviewer_id": reviewer,
+        }
+        return self.insert("bookable_service", **defaults | values)
