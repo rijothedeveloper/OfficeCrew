@@ -58,7 +58,7 @@ Spec: doc 02
       knowledge_item), style_profile
 - [x] Pilot workflow tables: chat_session, form_submission, call, decision, estimate_revision,
       quote_link, job_record, financial_entry, brief_subscription, daily_brief
-- [ ] Learning tables: knowledge_import, knowledge_draft, approved_example (with `embedding`),
+- [x] Learning tables: knowledge_import, knowledge_draft, approved_example (with `embedding`),
       knowledge_gap, copilot_suggestion
 - [ ] Database roles from doc 02: app_tenant, ingest_writer, queue_runner, operator_ro, retention,
       migrator; row-level security on every tenant table
@@ -406,6 +406,8 @@ Record decisions that change or clarify the specs. Newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-10 | `approved_example.depends_on_ids` is an array of the row ids of the knowledge item, service and policy versions a reply relied on, with a GIN index. The example-retirement trigger (a later item) will use it. `redacted_text` may be empty while an example is a candidate, and an example can't be active without it. `embedding` now belongs to exactly one knowledge item or one approved example | BR44 retires an example when a price, service or policy it relied on changes, so one list has to cover all three kinds; doc 05 redacts in a nightly job after the candidate is created |
+| 2026-12-10 | `knowledge_draft` has foreign keys only to `shop`, `knowledge_import` and `staff_user`, and only `knowledge_item` and `bookable_service` point at it (`source_draft_id`). A test checks both directions. `knowledge_draft.target_key` marks a re-read that proposes a change to an existing fact. `knowledge_import.status` is running, completed or failed. The current-version views do not expose `source_draft_id` | Doc 02: no path from a reply to a draft, so unapproved text can't be cited (BR41) |
 | 2026-12-10 | `brief_subscription` stores the opt-in on the row (`opted_in_at`, `opt_in_evidence`, `opted_out_at`) instead of doc 02's "consent ref" and `active` flag. Opting out fills `opted_out_at`; opting in again is a new row | `consent` rows hang off a customer's contact point, and staff have none; timestamps record when someone was subscribed, which a flag can't |
 | 2026-12-10 | `decision` enforces what each state needs: `held` has a `hold_reason`, `deferred` has `deferred_until`, `closed` has a `close_outcome` (accepted, declined, no_response, other). It is unique on `(shop_id, job_ref)`, and `estimate_revision` on `(decision_id, source_row_id)`. `draft` now belongs to exactly one of a conversation or a decision. `job_record` and `financial_entry` point at a decision only until `service_request` exists; the marketplace lead is phase 2 | A replayed import changes nothing (W10); a state can't be entered without the data its rule needs |
 | 2026-12-10 | Left open in the pilot workflow tables: the values of `decision.cohort` and `chat_session.bot_check_result`, and the keys of `job_record.milestones`. `form_submission.conversation_id` and `call.contact_point_id` may be empty (spam; withheld caller number) | The specs give no lists; spam never becomes a conversation |
@@ -505,6 +507,7 @@ Tick when answered and log the answer above.
 
 One line per completed item, newest first: date, milestone, item, PR link.
 
+- 2026-12-10 · Milestone 1 · Learning tables: website import and drafts, approved examples, knowledge gaps and copilot suggestions (5 tables), with 14 tests · PR link to follow
 - 2026-12-10 · Milestone 1 · Pilot workflow tables: chat sessions, forms, calls, estimate follow-up, outcomes and the daily brief (10 tables), with 19 tests · https://github.com/rijothedeveloper/OfficeCrew/pull/12
 - 2026-12-10 · Milestone 1 · Knowledge tables: `knowledge_item`, `bookable_service`, `style_profile`, plus `retirement`, `embedding` and two current-version views, with 13 tests · https://github.com/rijothedeveloper/OfficeCrew/pull/11
 - 2026-12-09 · Milestone 1 · Infrastructure tables: `inbound_event` and `job`, with 9 tests · https://github.com/rijothedeveloper/OfficeCrew/pull/10
