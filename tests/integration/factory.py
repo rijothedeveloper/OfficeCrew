@@ -157,3 +157,18 @@ class Factory:
             "reviewer_id": reviewer,
         }
         return self.insert("bookable_service", **defaults | values)
+
+    def decision(self, shop: UUID, customer: UUID, **values: Any) -> UUID:
+        defaults = {"shop_id": shop, "customer_id": customer, "job_ref": f"EST-{self._next()}"}
+        return self.insert("decision", **defaults | values)
+
+    def estimate_revision(self, shop: UUID, decision: UUID, **values: Any) -> UUID:
+        n = self._next()
+        defaults = {
+            "shop_id": shop,
+            "decision_id": decision,
+            "revision": 1,
+            "source_row_id": f"row-{n}",
+            "amount_cents": 642000,
+        }
+        return self.insert("estimate_revision", **defaults | values)
