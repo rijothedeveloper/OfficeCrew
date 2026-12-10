@@ -502,7 +502,7 @@ Tick when answered and log the answer above.
 
 One line per completed item, newest first: date, milestone, item, PR link.
 
-- 2026-12-10 · Milestone 1 · Knowledge tables: `knowledge_item`, `bookable_service`, `style_profile`, plus `retirement`, `embedding` and two current-version views, with 13 tests · PR link to follow
+- 2026-12-10 · Milestone 1 · Knowledge tables: `knowledge_item`, `bookable_service`, `style_profile`, plus `retirement`, `embedding` and two current-version views, with 13 tests · https://github.com/rijothedeveloper/OfficeCrew/pull/11
 - 2026-12-09 · Milestone 1 · Infrastructure tables: `inbound_event` and `job`, with 9 tests · https://github.com/rijothedeveloper/OfficeCrew/pull/10
 - 2026-12-09 · Milestone 1 · Core tables (21) and the doc 02 enums, in five migrations, with 24 constraint tests · https://github.com/rijothedeveloper/OfficeCrew/pull/9
 - 2026-12-09 · Milestone 0 · Embedding model decided: `gemini-embedding-2` at 768 dimensions; Anthropic offers no embeddings or transcription · https://github.com/rijothedeveloper/OfficeCrew/pull/8
