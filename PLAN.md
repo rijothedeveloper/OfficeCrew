@@ -513,7 +513,7 @@ Tick when answered and log the answer above.
 
 One line per completed item, newest first: date, milestone, item, PR link.
 
-- 2026-12-11 · Milestone 1 · Database roles and row-level security on every table, with insert-only grants and 28 tests · PR link to follow
+- 2026-12-11 · Milestone 1 · Database roles and row-level security on every table, with insert-only grants and 28 tests · https://github.com/rijothedeveloper/OfficeCrew/pull/14
 - 2026-12-10 · Milestone 1 · Learning tables: website import and drafts, approved examples, knowledge gaps and copilot suggestions (5 tables), with 14 tests · https://github.com/rijothedeveloper/OfficeCrew/pull/13
 - 2026-12-10 · Milestone 1 · Pilot workflow tables: chat sessions, forms, calls, estimate follow-up, outcomes and the daily brief (10 tables), with 19 tests · https://github.com/rijothedeveloper/OfficeCrew/pull/12
 - 2026-12-10 · Milestone 1 · Knowledge tables: `knowledge_item`, `bookable_service`, `style_profile`, plus `retirement`, `embedding` and two current-version views, with 13 tests · https://github.com/rijothedeveloper/OfficeCrew/pull/11
