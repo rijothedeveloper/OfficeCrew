@@ -23,6 +23,23 @@ def rejected(conn: psycopg.Connection, error: type[psycopg.Error]) -> Iterator[N
         yield
 
 
+@contextmanager
+def acting_as(conn: psycopg.Connection, role: str, shop: UUID | None = None) -> Iterator[None]:
+    """Run what happens inside as a database role, optionally working for one shop.
+
+    The test connection signs in as a superuser, which skips row-level security. This
+    does what a service does at the start of each transaction: switch to the role, and
+    name the shop.
+    """
+    conn.execute(sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(role)))
+    conn.execute("SELECT set_config('app.shop_id', %s, true)", [str(shop) if shop else ""])
+    try:
+        yield
+    finally:
+        conn.execute("RESET ROLE")
+        conn.execute("SELECT set_config('app.shop_id', '', true)")
+
+
 class Factory:
     def __init__(self, conn: psycopg.Connection) -> None:
         self.conn = conn

@@ -94,3 +94,55 @@ def test_every_view_checks_row_level_security_as_its_caller(conn: psycopg.Connec
         """,
     )
     assert unsafe == set()
+
+
+ROLES = {"app_tenant", "ingest_writer", "queue_runner", "operator_ro", "retention", "migrator"}
+
+
+def test_every_table_enforces_row_level_security_even_on_its_owner(
+    conn: psycopg.Connection,
+) -> None:
+    # relrowsecurity is ENABLE, relforcerowsecurity is FORCE. Without FORCE the role that
+    # owns a table is exempt from its policies.
+    unprotected = column(
+        conn,
+        """
+        SELECT relname FROM pg_class
+        WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'
+          AND NOT (relrowsecurity AND relforcerowsecurity)
+        """,
+    )
+    assert unprotected == {"schema_migrations"}
+
+
+def test_every_table_has_a_tenant_policy(conn: psycopg.Connection) -> None:
+    with_policy = column(
+        conn,
+        """
+        SELECT tablename FROM pg_policies
+        WHERE schemaname = 'public' AND policyname = 'tenant_isolation'
+          AND roles = ARRAY['app_tenant']::name[]
+        """,
+    )
+    assert all_tables(conn) - {"schema_migrations"} - with_policy == set()
+
+
+def test_the_roles_exist_and_cannot_sign_in_or_skip_the_rules(conn: psycopg.Connection) -> None:
+    rows = conn.execute(
+        "SELECT rolname, rolcanlogin OR rolsuper OR rolbypassrls FROM pg_roles"
+        " WHERE rolname = ANY (%s)",
+        [list(ROLES)],
+    ).fetchall()
+    assert dict(rows) == dict.fromkeys(ROLES, False)
+
+
+def test_nothing_is_granted_to_everyone(conn: psycopg.Connection) -> None:
+    # PUBLIC is Postgres's name for "every role". A grant to it would bypass the roles.
+    granted = column(
+        conn,
+        """
+        SELECT table_name FROM information_schema.role_table_grants
+        WHERE table_schema = 'public' AND grantee = 'PUBLIC'
+        """,
+    )
+    assert granted == set()
