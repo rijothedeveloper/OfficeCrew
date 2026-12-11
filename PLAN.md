@@ -60,7 +60,7 @@ Spec: doc 02
       quote_link, job_record, financial_entry, brief_subscription, daily_brief
 - [x] Learning tables: knowledge_import, knowledge_draft, approved_example (with `embedding`),
       knowledge_gap, copilot_suggestion
-- [ ] Database roles from doc 02: app_tenant, ingest_writer, queue_runner, operator_ro, retention,
+- [x] Database roles from doc 02: app_tenant, ingest_writer, queue_runner, operator_ro, retention,
       migrator; row-level security on every tenant table
 - [ ] Tests that try cross-shop access (including vector search) and that prove each narrow role
       can't read tenant content
@@ -406,6 +406,10 @@ Record decisions that change or clarify the specs. Newest first.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-11 | Row-level security is enabled and forced on every table, including `shop`, `inbound_event` and `job`. One policy, `tenant_isolation`, lets `app_tenant` use only rows whose `shop_id` equals `current_shop_id()`, which reads the transaction setting `app.shop_id`. With no shop named a transaction sees no rows; a malformed value is an error. A later migration protects a new table with one call, `protect_tenant_table('name')`, and tests fail if one is missed. The six roles are NOLOGIN and created only if missing, because roles belong to the server and the dev and test databases share one | Doc 02 and CLAUDE.md rule 8; a missing step must fail closed |
+| 2026-12-11 | `app_tenant` gets SELECT, INSERT and UPDATE on ordinary tables and no DELETE except on `embedding`. Ten tables are insert-only for it (no UPDATE): `audit_event`, `bookable_service`, `consent`, `estimate_revision`, `financial_entry`, `knowledge_item`, `policy_version`, `retirement`, `style_profile`, `system_template`. This covers the "insert-only grants" part of a later item. `app_tenant` can read and update its own `shop` row but cannot create a shop | Doc 02 lists five insert-only tables; CLAUDE.md rule 9 adds the versioned ones. Rows are kept, so deleting is the exception |
+| 2026-12-11 | Narrow roles. `ingest_writer`: read `channel_endpoint`, insert `inbound_event` and `job`, and read back only an event's id, source, external id and status. `queue_runner`: read and update `job`. `operator_ro`: read `job`, and `inbound_event` without its payload; its cross-shop views come with the dashboard. `retention`: read ids and dates and blank the content column on `message`, `form_submission`, `turn`, `tool_call` and `inbound_event`, read `conversation` dates, insert `audit_event`; rights for customer deletion requests come with the retention job. `migrator`: create objects in the schema, no data | Each role can do its job and read no tenant content; the retention role can remove text it cannot read |
+| 2026-12-11 | Not decided here: which role owns the tables. They are owned by whoever runs the migrations (a superuser locally). Ownership and the `migrator` login are settled with the item "One login per service" | FORCE already makes the owner subject to the policies, so the choice affects deployment, not isolation |
 | 2026-12-10 | `approved_example.depends_on_ids` is an array of the row ids of the knowledge item, service and policy versions a reply relied on, with a GIN index. The example-retirement trigger (a later item) will use it. `redacted_text` may be empty while an example is a candidate, and an example can't be active without it. `embedding` now belongs to exactly one knowledge item or one approved example | BR44 retires an example when a price, service or policy it relied on changes, so one list has to cover all three kinds; doc 05 redacts in a nightly job after the candidate is created |
 | 2026-12-10 | `knowledge_draft` has foreign keys only to `shop`, `knowledge_import` and `staff_user`, and only `knowledge_item` and `bookable_service` point at it (`source_draft_id`). A test checks both directions. `knowledge_draft.target_key` marks a re-read that proposes a change to an existing fact. `knowledge_import.status` is running, completed or failed. The current-version views do not expose `source_draft_id` | Doc 02: no path from a reply to a draft, so unapproved text can't be cited (BR41) |
 | 2026-12-10 | `brief_subscription` stores the opt-in on the row (`opted_in_at`, `opt_in_evidence`, `opted_out_at`) instead of doc 02's "consent ref" and `active` flag. Opting out fills `opted_out_at`; opting in again is a new row | `consent` rows hang off a customer's contact point, and staff have none; timestamps record when someone was subscribed, which a flag can't |
@@ -473,6 +477,8 @@ Record decisions that change or clarify the specs. Newest first.
 
 Tick when answered and log the answer above.
 
+- [ ] Which role creates a shop? `app_tenant` cannot, by design, and operator tooling is not built
+      yet. Until then shops are created by the seed script and by tests
 - [ ] Does a bookable service need a Spanish name? Code-filled templates such as the slot offer
       print the service name, and `bookable_service` holds one name
 - [ ] Cloud Run reserves "some paths ending with `z`" and its docs advise avoiding all of them, so
@@ -507,6 +513,7 @@ Tick when answered and log the answer above.
 
 One line per completed item, newest first: date, milestone, item, PR link.
 
+- 2026-12-11 · Milestone 1 · Database roles and row-level security on every table, with insert-only grants and 28 tests · PR link to follow
 - 2026-12-10 · Milestone 1 · Learning tables: website import and drafts, approved examples, knowledge gaps and copilot suggestions (5 tables), with 14 tests · https://github.com/rijothedeveloper/OfficeCrew/pull/13
 - 2026-12-10 · Milestone 1 · Pilot workflow tables: chat sessions, forms, calls, estimate follow-up, outcomes and the daily brief (10 tables), with 19 tests · https://github.com/rijothedeveloper/OfficeCrew/pull/12
 - 2026-12-10 · Milestone 1 · Knowledge tables: `knowledge_item`, `bookable_service`, `style_profile`, plus `retirement`, `embedding` and two current-version views, with 13 tests · https://github.com/rijothedeveloper/OfficeCrew/pull/11
